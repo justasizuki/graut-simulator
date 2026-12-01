@@ -7,7 +7,8 @@
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
   html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;font-family:system-ui,Arial,sans-serif;touch-action:none}
-  canvas{display:block;position:fixed;inset:0}
+  canvas{display:block;position:fixed;inset:0;z-index:0}
+  #top,#hint,#side,#station,#bar,#joyzone{z-index:2}
   .pill{background:rgba(20,20,30,.72);color:#fff;border-radius:14px;padding:6px 10px;font-weight:700;font-size:15px;display:flex;gap:6px;align-items:center;white-space:nowrap}
   #top{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:8px;right:8px;display:flex;flex-wrap:wrap;gap:6px}
   #hint{position:fixed;top:calc(env(safe-area-inset-top,0px) + 92px);left:50%;transform:translateX(-50%);max-width:90%;text-align:center;font-size:14px}

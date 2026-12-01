@@ -9,6 +9,8 @@ hydrate(document);
 const SAVE_KEY = 'graut_save_v1';
 const DEF = {
   coins: 0, house: 0, pieces: 0, sfx: true, music: true, tut: 0,
+  vol: 150, arrow: true, ach: {},
+  stats: { graut: 0, sand: 0, brick: 0, lucky: 0, mortar: 0, blocks: 0, houses: 0 },
   up: { axe: 0, cap: 0, speed: 0, mixer: 0, reach: 0 },
   inv: { graut: 0, sand: 0, brick: 0, mortar: 0 },
   mixer: { g: 0, s: 0, out: 0 },
@@ -16,14 +18,14 @@ const DEF = {
 let S = JSON.parse(JSON.stringify(DEF));
 try {
   const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
-  S = { ...S, ...raw, up: { ...DEF.up, ...raw.up }, inv: { ...DEF.inv, ...raw.inv }, mixer: { ...DEF.mixer, ...raw.mixer } };
+  S = { ...S, ...raw, up: { ...DEF.up, ...raw.up }, inv: { ...DEF.inv, ...raw.inv }, mixer: { ...DEF.mixer, ...raw.mixer }, stats: { ...DEF.stats, ...raw.stats }, ach: { ...raw.ach } };
 } catch (e) { /* fresh save */ }
 const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} };
 
 /* ================= AUDIO ================= */
 const AC = window.AudioContext || window.webkitAudioContext;
 const ac = new AC();
-const sfxGain = ac.createGain(); sfxGain.connect(ac.destination);
+const sfxGain = ac.createGain(); sfxGain.gain.value = S.vol / 100; sfxGain.connect(ac.destination);
 const musicGain = ac.createGain(); musicGain.gain.value = 0.07; musicGain.connect(ac.destination);
 let sfxOn = S.sfx !== false, musicOn = S.music !== false;
 const FILES = {
@@ -312,6 +314,21 @@ function floatText(pos, txt) {
   e.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; e.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
   document.body.appendChild(e); setTimeout(() => e.remove(), 900);
 }
+const ACH = [
+  { id: 'house1', icon: 'home', name: 'First home', desc: 'Finish your first house', ok: (s) => s.stats.houses >= 1 },
+  { id: 'house5', icon: 'home', name: 'Builder', desc: 'Finish 5 houses', ok: (s) => s.stats.houses >= 5 },
+  { id: 'blocks50', icon: 'brick', name: 'Bricklayer', desc: 'Place 50 blocks', ok: (s) => s.stats.blocks >= 50 },
+  { id: 'graut50', icon: 'graut', name: 'Cement hoarder', desc: 'Collect 50 graut', ok: (s) => s.stats.graut >= 50 },
+  { id: 'mortar25', icon: 'mortar', name: 'Mixmaster', desc: 'Make 25 batches of mortar', ok: (s) => s.stats.mortar >= 25 },
+  { id: 'lucky10', icon: 'sparkle', name: 'Lucky streak', desc: 'Land 10 lucky hits', ok: (s) => s.stats.lucky >= 10 },
+];
+function checkAch() {
+  for (const a of ACH) {
+    if (S.ach[a.id] || !a.ok(S)) continue;
+    S.ach[a.id] = 1; play('upgrade');
+    floatText(player.position, icon('trophy') + ' ' + a.name);
+  }
+}
 const UP = [
   { k: 'axe', icon: 'axe', name: 'Stronger Axe', desc: 'More damage per hit' },
   { k: 'cap', icon: 'bag', name: 'Bigger Bag', desc: '+5 carry space' },
@@ -339,13 +356,50 @@ $('upList').addEventListener('click', (e) => {
 $('upBtn').onclick = () => { play('button_click'); renderUp(); $('modal').style.display = 'flex'; };
 $('close').onclick = () => { play('button_click'); $('modal').style.display = 'none'; };
 function paintToggles() {
-  $('sfxBtn').innerHTML = icon(sfxOn ? 'sound' : 'soundOff') + '<small>Sound</small>';
-  $('sfxBtn').classList.toggle('off', !sfxOn);
-  $('musicBtn').innerHTML = icon(musicOn ? 'music' : 'musicOff') + '<small>Music</small>';
-  $('musicBtn').classList.toggle('off', !musicOn);
+  $('sfxToggle').textContent = sfxOn ? 'On' : 'Off';
+  $('sfxToggle').classList.toggle('off', !sfxOn);
+  $('musicToggle').textContent = musicOn ? 'On' : 'Off';
+  $('musicToggle').classList.toggle('off', !musicOn);
+  $('arrowToggle').textContent = S.arrow ? 'On' : 'Off';
+  $('arrowToggle').classList.toggle('off', !S.arrow);
 }
-$('sfxBtn').onclick = () => { sfxOn = !sfxOn; S.sfx = sfxOn; if (!sfxOn) mixLoop(false); paintToggles(); play('button_click'); save(); };
-$('musicBtn').onclick = () => { musicOn = !musicOn; S.music = musicOn; paintToggles(); play('button_click'); save(); };
+$('sfxToggle').onclick = () => { sfxOn = !sfxOn; S.sfx = sfxOn; if (!sfxOn) mixLoop(false); paintToggles(); play('button_click'); save(); };
+$('musicToggle').onclick = () => { musicOn = !musicOn; S.music = musicOn; paintToggles(); play('button_click'); save(); };
+$('arrowToggle').onclick = () => { S.arrow = !S.arrow; paintToggles(); play('button_click'); save(); };
+$('volSlider').oninput = (e) => { S.vol = +e.target.value; sfxGain.gain.value = S.vol / 100; $('volVal').textContent = S.vol + '%'; save(); };
+$('volSlider').onchange = () => play('coin');
+function renderSettings() {
+  $('volSlider').value = S.vol; $('volVal').textContent = S.vol + '%';
+  paintToggles();
+  const st = S.stats;
+  const rows = [['graut', 'Graut collected', st.graut], ['sand', 'Sand collected', st.sand], ['brick', 'Bricks collected', st.brick],
+    ['mortar', 'Mortar batches', st.mortar], ['brick', 'Blocks placed', st.blocks], ['home', 'Houses finished', st.houses], ['sparkle', 'Lucky hits', st.lucky]];
+  $('statList').innerHTML = rows.map(([ic, label, v]) =>
+    `<div class="srow"><span class="sl">${icon(ic)}</span><span class="sg">${label}</span><span class="sv">${v}</span></div>`).join('');
+  const got = ACH.filter((a) => S.ach[a.id]).length;
+  $('achCount').textContent = got + '/' + ACH.length;
+  $('achList').innerHTML = ACH.map((a) => {
+    const on = !!S.ach[a.id];
+    return `<div class="srow${on ? ' got' : ''}"><span class="sl">${icon(a.icon)}</span>`
+      + `<span class="sg"><b>${a.name}</b>${a.desc}</span><span class="sl">${icon(on ? 'check' : 'lock')}</span></div>`;
+  }).join('');
+}
+$('settingsBtn').onclick = () => { play('button_click'); renderSettings(); $('setg').style.display = 'flex'; };
+$('setClose').onclick = () => { play('button_click'); $('setg').style.display = 'none'; };
+$('creditsBtn').onclick = () => { play('button_click'); $('credits').style.display = 'flex'; };
+$('creditsClose').onclick = () => { play('button_click'); $('credits').style.display = 'none'; };
+let resetArmed = false;
+$('resetBtn').onclick = () => {
+  if (!resetArmed) {
+    resetArmed = true; $('resetBtn').textContent = 'Tap again to erase everything';
+    setTimeout(() => { resetArmed = false; $('resetBtn').textContent = 'Reset progress'; }, 3000);
+    return;
+  }
+  const keep = { sfx: S.sfx, music: S.music, vol: S.vol, arrow: S.arrow, tut: 1 };
+  localStorage.removeItem(SAVE_KEY);
+  S = { ...JSON.parse(JSON.stringify(DEF)), ...keep };
+  location.reload();
+};
 // Home: teleport to the base, between the Mixer and the house plot
 $('homeBtn').onclick = () => {
   play('button_click'); burst(player.position.x, 1, player.position.z, 0xffffff, 8);
@@ -381,7 +435,7 @@ const camTarget = new THREE.Vector3();
 function collect(n) {
   const crit = Math.random() < 0.15; // lucky hit = double drop
   const amt = Math.min(crit ? 4 : 2, cap() - total());
-  S.inv[n.type] += amt; play(NODE[n.type].snd);
+  S.inv[n.type] += amt; S.stats[n.type] += amt; if (crit) S.stats.lucky++; play(NODE[n.type].snd);
   floatText(n.mesh.position, (crit ? icon('sparkle') + ' LUCKY ' : '') + '+' + amt + ' ' + NODE[n.type].name);
   burst(n.x, 0.6, n.z, NODE[n.type].col, crit ? 18 : 9); buzz(15);
   n.alive = false; n.mesh.visible = false; n.respawn = 5; refreshHUD();
@@ -389,7 +443,7 @@ function collect(n) {
 function completeHouse() {
   addRoof(S.house);
   const reward = 150 + 100 * S.house;
-  S.coins += reward; S.house++; S.pieces = 0;
+  S.coins += reward; S.house++; S.pieces = 0; S.stats.houses++;
   play('house_complete'); setTimeout(() => play('coin'), 500); buzz([60, 40, 60]);
   [0xffc93c, 0xe5484d, 0x4cd964, 0x4a90e2, 0xffffff].forEach((c) => burst(player.position.x, 1.5, player.position.z, c, 14, 6));
   floatText(player.position, icon('home') + ' +' + reward + ' coins');
@@ -453,7 +507,7 @@ function update(dt) {
   const mixing = S.mixer.g >= 1 && S.mixer.s >= 2 && S.mixer.out < 10;
   if (mixing) {
     mixProg += dt / mixTime(); drumSpin.rotation.x += dt * 5;
-    if (mixProg >= 1) { mixProg = 0; S.mixer.g--; S.mixer.s -= 2; S.mixer.out++; mixDone(); burst(MIXER.x, 2.2, MIXER.z, 0xf28c28, 8); }
+    if (mixProg >= 1) { mixProg = 0; S.mixer.g--; S.mixer.s -= 2; S.mixer.out++; S.stats.mortar++; mixDone(); burst(MIXER.x, 2.2, MIXER.z, 0xf28c28, 8); }
   }
   mixLoop(mixing && (pp.x - MIXER.x) ** 2 + (pp.z - MIXER.z) ** 2 < 25 * 25);
 
@@ -462,7 +516,7 @@ function update(dt) {
   const nearPlot = (pp.x - plot.x) ** 2 + (pp.z - plot.z) ** 2 < 4.2 * 4.2;
   buildT -= dt;
   if (nearPlot && buildT <= 0 && S.inv.mortar >= 1 && S.inv.brick >= 2 && S.pieces < need) {
-    S.inv.mortar--; S.inv.brick -= 2; addPiece(S.house, S.pieces); S.pieces++; buildT = 0.35;
+    S.inv.mortar--; S.inv.brick -= 2; addPiece(S.house, S.pieces); S.pieces++; S.stats.blocks++; buildT = 0.35;
     buildPlace(); buzz(30); burst(plot.x, 1.2, plot.z, 0xd9d2c5, 12);
     floatText(new THREE.Vector3(plot.x, 1, plot.z), 'Built! ' + S.pieces + '/' + need);
     if (S.pieces >= need) completeHouse();
@@ -473,7 +527,7 @@ function update(dt) {
 
   // guide arrow floats over the player and points at the next objective
   const ob = objective(), gx = ob.x - pp.x, gz = ob.z - pp.z;
-  guide.visible = Math.hypot(gx, gz) > 4.5;
+  guide.visible = S.arrow && Math.hypot(gx, gz) > 4.5;
   guide.position.set(pp.x, 2.7 + Math.sin(t * 5) * 0.12, pp.z);
   guide.rotation.y = Math.atan2(gx, gz); arrowMat.color.setHex(ob.color);
 
@@ -485,7 +539,7 @@ function update(dt) {
   // hud (throttled)
   hudT -= dt;
   if (hudT <= 0) {
-    hudT = 0.1; refreshHUD(); drawMini();
+    hudT = 0.1; refreshHUD(); drawMini(); checkAch();
     $('hintIc').innerHTML = icon(ob.icon); $('hintTxt').textContent = ob.text;
     const st = $('station');
     if (nearMixer) {

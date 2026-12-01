@@ -113,7 +113,47 @@
   #tut .sheet li .ic{width:17px;height:17px;vertical-align:-3px;color:var(--gold)}
   #tut .sheet b{color:#fff}
   #tut .sheet .orange{color:#ff9f43}
+  .srow{display:flex;align-items:center;gap:12px;background:#222c3e;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px;font-size:14px}
+  .srow.got{border-color:rgba(255,197,61,.55)}
+  .sl{width:34px;height:34px;flex:none;border-radius:10px;background:#33415c;display:grid;place-items:center;color:var(--gold)}
+  .sl .ic{width:18px;height:18px}
+  .sg{flex:1;min-width:0;color:var(--muted);line-height:1.35}
+  .sg b{display:block;color:var(--text);font-size:14px}
+  .sv{font-weight:800;color:var(--text)}
+  .sheet .grp-title{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 2px 6px}
+  .sheet .grp-title span{color:var(--text);margin-left:6px}
+  .pick{flex:none;min-width:64px;padding:8px 10px;border-radius:10px;border:0;background:var(--green);color:#0f2a1c;font-weight:800;font-size:13px;cursor:pointer}
+  .pick.off{background:#4b5568;color:#d4dbe8}
+  .slider{width:100%;margin:4px 0 10px;accent-color:var(--gold)}
+  .danger{width:100%;margin:10px 0 8px;background:#3a1f22;color:#ffb4b0;border:1px solid #7a3a3f;border-radius:12px;padding:12px;font-weight:800;font-size:14px;cursor:pointer}
+  #setClose{width:100%;background:var(--gold);color:#1c2433;border:0;border-radius:12px;padding:12px;font-weight:800;font-size:15px;cursor:pointer}
   #tutOk{width:100%;background:var(--green);color:#0f2a1c;border:0;border-radius:12px;padding:13px;font-weight:800;font-size:16px;cursor:pointer}
+  #credits{z-index:6}
+  .credits{text-align:center}
+  .credits img{width:96px;height:96px;border-radius:22px;border:2px solid var(--ink);display:block;margin:4px auto 10px}
+  .credits h2{justify-content:center}
+  .credits p{margin:6px 0;color:var(--muted);font-size:14px}
+  .cr-by b{color:var(--gold);font-size:18px}
+  .cr-ver{font-size:12px}
+  #creditsClose{width:100%;margin-top:12px;background:var(--gold);color:#1c2433;border:0;border-radius:12px;padding:12px;font-weight:800;font-size:15px;cursor:pointer}
+
+  /* landscape phones (the APK is locked to landscape) */
+  @media (orientation:landscape) and (max-height:520px){
+    #hud{left:calc(env(safe-area-inset-left,0px) + 10px);top:calc(env(safe-area-inset-top,0px) + 8px);right:auto;max-width:calc(100% - 150px)}
+    .stat{height:34px;font-size:14px;padding:0 10px}
+    #hint{top:calc(env(safe-area-inset-top,0px) + 54px);left:calc(env(safe-area-inset-left,0px) + 10px);right:auto;max-width:min(420px,calc(100% - 150px));padding:8px 10px;font-size:13px}
+    #hintIc{width:28px;height:28px}
+    #side{top:calc(env(safe-area-inset-top,0px) + 8px);right:calc(env(safe-area-inset-right,0px) + 8px);gap:6px}
+    .btn{width:52px;height:52px;border-radius:14px}
+    .btn .ic{width:20px;height:20px}
+    .btn small{font-size:9px}
+    #station{bottom:calc(env(safe-area-inset-bottom,0px) + 84px)}
+    #bar{bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:min(200px,calc(100% - 300px))}
+    #joybase{width:104px;height:104px;left:calc(env(safe-area-inset-left,0px) + 18px);bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}
+    #knob{width:44px;height:44px;left:30px;top:30px}
+    #mini{width:76px;height:76px;right:calc(env(safe-area-inset-right,0px) + 10px);bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}
+    .sheet{max-height:94%}
+  }
 </style>
 </head>
 <body>
@@ -132,8 +172,7 @@
   <button class="btn" id="upBtn" aria-label="Upgrades"><span data-icon="star"></span><small>Upgrade</small></button>
   <button class="btn" id="homeBtn" aria-label="Go home"><span data-icon="home"></span><small>Home</small></button>
   <button class="btn" id="helpBtn" aria-label="How to play"><span data-icon="help"></span><small>Help</small></button>
-  <button class="btn" id="sfxBtn" aria-label="Toggle sound effects"></button>
-  <button class="btn" id="musicBtn" aria-label="Toggle music"></button>
+  <button class="btn" id="settingsBtn" aria-label="Settings"><span data-icon="gear"></span><small>Settings</small></button>
 </nav>
 
 <div id="station" class="card"></div>
@@ -165,6 +204,38 @@
     <h2><span data-icon="star"></span>Upgrades</h2>
     <div id="upList"></div>
     <button id="close">Close</button>
+  </div>
+</div>
+
+<div id="setg" class="overlay">
+  <div class="sheet">
+    <h2><span data-icon="gear"></span>Settings</h2>
+    <div class="grp-title">Sound</div>
+    <div class="srow"><span class="sl" data-icon="sound"></span><span class="sg"><b>Effects volume</b>Turn it up or down</span><span class="sv" id="volVal">150%</span></div>
+    <input type="range" id="volSlider" class="slider" min="0" max="200" step="10" value="150" aria-label="Effects volume" />
+    <div class="srow"><span class="sl" data-icon="sound"></span><span class="sg"><b>Sound effects</b></span><button class="pick" id="sfxToggle"></button></div>
+    <div class="srow"><span class="sl" data-icon="music"></span><span class="sg"><b>Music</b></span><button class="pick" id="musicToggle"></button></div>
+    <div class="grp-title">Gameplay</div>
+    <div class="srow"><span class="sl" data-icon="arrow"></span><span class="sg"><b>Guide arrow</b>Points at your next task</span><button class="pick" id="arrowToggle"></button></div>
+    <div class="grp-title">About</div>
+    <div class="srow"><span class="sl" data-icon="star"></span><span class="sg"><b>Credits</b>Who made this game</span><button class="pick" id="creditsBtn">Open</button></div>
+    <div class="grp-title">Stats</div>
+    <div id="statList"></div>
+    <div class="grp-title">Achievements <span id="achCount"></span></div>
+    <div id="achList"></div>
+    <button id="resetBtn" class="danger">Reset progress</button>
+    <button id="setClose">Done</button>
+  </div>
+</div>
+
+<div id="credits" class="overlay">
+  <div class="sheet credits">
+    <img src="icon-512.png" alt="Graut Simulator logo" />
+    <h2>Graut Simulator</h2>
+    <p class="cr-by">Made by <b>Rualic Games</b></p>
+    <p class="cr-ver">Version 7.0.0</p>
+    <p>Thanks for playing!</p>
+    <button id="creditsClose">Close</button>
   </div>
 </div>
 

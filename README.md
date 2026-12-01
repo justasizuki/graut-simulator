@@ -1,4 +1,4 @@
-# Graut Simulator v4
+# Graut Simulator v7
 
 Collect graut (cement), sand and bricks in the jungle, mix mortar, and build houses.
 
@@ -16,6 +16,21 @@ Push to `main`. GitHub Actions builds `GrautSimulator.apk`, which is attached to
 - `public/icon-512.png`: app icon source (used for the favicon and the Android launcher icon)
 - `public/sounds/`: sound effects
 - `.github/workflows/build-apk.yml`: APK build pipeline
+
+## Changes in v7
+- Landscape orientation on Android, with a landscape HUD layout that respects phone notches
+- Credits screen (Settings > Credits): made by Rualic Games
+
+## Changes in v6
+- New app logo: "GRAUT / SIMULATOR" title with a purple worker, bricks and plank background
+
+## Changes in v5
+- Settings sheet (side button) with effects volume slider (default 150%, up to 200%), sound and music toggles
+- Guide arrow can be turned off in Settings
+- Sound and music buttons moved into Settings, leaving four side buttons
+- Stats tracking (graut, sand, bricks, mortar, blocks, houses, lucky hits)
+- Six achievements with in-game popups
+- Reset progress (tap twice to confirm; keeps sound and arrow settings)
 
 ## Changes in v4
 - Android build installs ImageMagick so the app icon step works on GitHub runners

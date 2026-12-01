@@ -1,0 +1,408 @@
+import * as THREE from 'three';
+
+const $ = (id) => document.getElementById(id);
+const rnd = (a, b) => a + Math.random() * (b - a);
+
+/* ================= SAVE ================= */
+const SAVE_KEY = 'graut_save_v1';
+const DEF = {
+  coins: 0, house: 0, pieces: 0,
+  up: { axe: 0, cap: 0, speed: 0, mixer: 0 },
+  inv: { graut: 0, sand: 0, brick: 0, mortar: 0 },
+  mixer: { g: 0, s: 0, out: 0 },
+};
+let S = JSON.parse(JSON.stringify(DEF));
+try {
+  const raw = JSON.parse(localStorage.getItem(SAVE_KEY) || '{}');
+  S = { ...S, ...raw, up: { ...DEF.up, ...raw.up }, inv: { ...DEF.inv, ...raw.inv }, mixer: { ...DEF.mixer, ...raw.mixer } };
+} catch (e) { /* fresh save */ }
+const save = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} };
+
+/* ================= AUDIO ================= */
+const AC = window.AudioContext || window.webkitAudioContext;
+const ac = new AC();
+const sfxGain = ac.createGain(); sfxGain.connect(ac.destination);
+const musicGain = ac.createGain(); musicGain.gain.value = 0.07; musicGain.connect(ac.destination);
+let sfxOn = true, musicOn = true;
+const FILES = {
+  collect_graut: 'collect_graut.mp3', collect_sand: 'collect_sand.mp3', collect_brick: 'collect_brick.mp3',
+  axe_hit: 'axe_hit.wav', mixer_loop: 'mixer_loop.mp3', coin: 'coin.mp3',
+  button_click: 'button_click.mp3', upgrade: 'upgrade.mp3', house_complete: 'house_complete.mp3',
+};
+const buffers = {};
+Object.entries(FILES).forEach(([k, f]) => {
+  fetch('sounds/' + f).then((r) => r.arrayBuffer()).then((a) => ac.decodeAudioData(a))
+    .then((b) => { buffers[k] = b; }).catch(() => {});
+});
+function play(name, vol = 1, rate = 1) {
+  if (!sfxOn || !buffers[name]) return;
+  const s = ac.createBufferSource(); s.buffer = buffers[name]; s.playbackRate.value = rate;
+  const g = ac.createGain(); g.gain.value = vol; s.connect(g); g.connect(sfxGain); s.start();
+}
+let mixSrc = null;
+function mixLoop(on) {
+  if (on && sfxOn && buffers.mixer_loop) {
+    if (!mixSrc) {
+      mixSrc = ac.createBufferSource(); mixSrc.buffer = buffers.mixer_loop; mixSrc.loop = true;
+      const g = ac.createGain(); g.gain.value = 0.5; mixSrc.connect(g); g.connect(sfxGain); mixSrc.start();
+    }
+  } else if (mixSrc) { try { mixSrc.stop(); } catch (e) {} mixSrc = null; }
+}
+function tone(f, d, type = 'sine', vol = 0.25, when = 0, dest = sfxGain) {
+  const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + when;
+  o.type = type; o.frequency.value = f;
+  g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + d);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t + d);
+}
+// placeholders generated in code (no file yet)
+const mixDone = () => { if (!sfxOn) return; tone(660, 0.15); tone(880, 0.2, 'sine', 0.25, 0.12); };
+const buildPlace = () => { if (!sfxOn) return; tone(120, 0.15, 'square', 0.25); tone(80, 0.2, 'triangle', 0.3, 0.03); };
+const scale = [261.6, 293.7, 329.6, 392, 440, 523.3];
+let mstep = 0;
+setInterval(() => {
+  if (!musicOn || ac.state !== 'running') return;
+  for (let i = 0; i < 4; i++) tone(scale[(mstep + i * 2) % 6] * (i % 2 ? 1 : 0.5), 0.9, 'triangle', 0.5, i * 0.5, musicGain);
+  mstep = (mstep + 1) % 6;
+}, 2000);
+addEventListener('pointerdown', () => { if (ac.state !== 'running') ac.resume(); });
+
+/* ================= SCENE ================= */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setSize(innerWidth, innerHeight);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8fd3ff);
+scene.fog = new THREE.Fog(0x8fd3ff, 35, 95);
+const camera = new THREE.PerspectiveCamera(50, innerWidth / innerHeight, 0.1, 200);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x6a8f4a, 1.7));
+const sun = new THREE.DirectionalLight(0xffffff, 2.2); sun.position.set(10, 20, 8); scene.add(sun);
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+});
+const mat = (c) => new THREE.MeshLambertMaterial({ color: c });
+
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(170, 170), mat(0x62c554));
+ground.rotation.x = -Math.PI / 2; scene.add(ground);
+const jungleFloor = new THREE.Mesh(new THREE.PlaneGeometry(170, 62), mat(0x3f9a43));
+jungleFloor.rotation.x = -Math.PI / 2; jungleFloor.position.set(0, 0.02, -39); scene.add(jungleFloor);
+const pad = new THREE.Mesh(new THREE.PlaneGeometry(40, 34), mat(0xd8c49a));
+pad.rotation.x = -Math.PI / 2; pad.position.set(6, 0.03, 12); scene.add(pad);
+
+/* trees (instanced = fast on phones) */
+const treePts = [];
+for (let tries = 0; treePts.length < 170 && tries < 3000; tries++) {
+  const x = rnd(-75, 75), z = rnd(-75, -8);
+  if (treePts.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 4)) continue;
+  treePts.push({ x, z, s: rnd(0.8, 1.5) });
+}
+for (let tries = 0, n = 0; n < 40 && tries < 500; tries++) {
+  const x = (Math.random() < 0.5 ? -1 : 1) * rnd(38, 75), z = rnd(-8, 75);
+  if (treePts.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 4)) continue;
+  treePts.push({ x, z, s: rnd(0.8, 1.5) }); n++;
+}
+const trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.25, 0.3, 1.4, 6), mat(0x7a4a24), treePts.length);
+const crown1 = new THREE.InstancedMesh(new THREE.ConeGeometry(1.3, 2, 7), mat(0x2e8b3a), treePts.length);
+const crown2 = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1.7, 7), mat(0x37a043), treePts.length);
+{
+  const m = new THREE.Matrix4(), q = new THREE.Quaternion(), sc = new THREE.Vector3(), p = new THREE.Vector3();
+  treePts.forEach((t, i) => {
+    sc.set(t.s, t.s, t.s);
+    m.compose(p.set(t.x, 0.7 * t.s, t.z), q, sc); trunk.setMatrixAt(i, m);
+    m.compose(p.set(t.x, 2.0 * t.s, t.z), q, sc); crown1.setMatrixAt(i, m);
+    m.compose(p.set(t.x, 3.1 * t.s, t.z), q, sc); crown2.setMatrixAt(i, m);
+  });
+  scene.add(trunk, crown1, crown2);
+}
+
+/* ================= PLAYER ================= */
+const player = new THREE.Group();
+const body = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 0.9, 10), mat(0x4a90e2)); body.position.y = 0.75;
+const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 10), mat(0xffd9a0)); head.position.y = 1.45;
+const hat = new THREE.Mesh(new THREE.SphereGeometry(0.34, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), mat(0xffc93c)); hat.position.y = 1.5;
+const axePivot = new THREE.Group(); axePivot.position.set(0.55, 1.0, 0);
+const handle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.08), mat(0x7a4a24)); handle.position.y = 0.3;
+const axeHead = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.3, 0.4), mat(0xbfc5cc)); axeHead.position.set(0, 0.7, 0.15);
+axePivot.add(handle, axeHead);
+player.add(body, head, hat, axePivot);
+player.position.set(-2, 0, 2);
+scene.add(player);
+
+/* ================= RESOURCES ================= */
+const NODE = {
+  graut: { name: 'Graut', snd: 'collect_graut' },
+  sand: { name: 'Sand', snd: 'collect_sand' },
+  brick: { name: 'Brick', snd: 'collect_brick' },
+};
+function makeNodeMesh(type) {
+  const g = new THREE.Group();
+  if (type === 'graut') {
+    const sack = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.7, 0.6), mat(0x9a9fa6)); sack.position.y = 0.35;
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.93, 0.14, 0.63), mat(0x4d5560)); band.position.y = 0.4;
+    const top = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.12, 0.4), mat(0xb8bdc4)); top.position.y = 0.76;
+    g.add(sack, band, top);
+  } else if (type === 'sand') {
+    const c = new THREE.Mesh(new THREE.ConeGeometry(0.85, 0.9, 8), mat(0xe6c88a)); c.position.y = 0.45; g.add(c);
+  } else {
+    for (let i = 0; i < 3; i++) {
+      const b = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.28, 0.4), mat(i % 2 ? 0xb5472a : 0xc9573a));
+      b.position.set(i === 1 ? 0.1 : -0.05, 0.14 + i * 0.3, 0); g.add(b);
+    }
+  }
+  return g;
+}
+const nodes = [];
+function freeSpot() {
+  for (let i = 0; i < 40; i++) {
+    const x = rnd(-34, 34), z = rnd(-50, -12);
+    if (treePts.some((t) => (t.x - x) ** 2 + (t.z - z) ** 2 < 6)) continue;
+    if (nodes.some((n) => n.alive && (n.x - x) ** 2 + (n.z - z) ** 2 < 6)) continue;
+    return { x, z };
+  }
+  return { x: rnd(-30, 30), z: rnd(-45, -12) };
+}
+const TYPES = ['graut', 'sand', 'sand', 'brick', 'brick'];
+for (let i = 0; i < 28; i++) {
+  const type = TYPES[Math.floor(Math.random() * TYPES.length)];
+  const mesh = makeNodeMesh(type), p = freeSpot();
+  mesh.position.set(p.x, 0, p.z); mesh.rotation.y = rnd(0, 6.28); scene.add(mesh);
+  nodes.push({ type, mesh, x: p.x, z: p.z, hp: 3, alive: true, respawn: 0 });
+}
+
+/* ================= MIXER ================= */
+const MIXER = { x: -7, z: 3 };
+const mixerGroup = new THREE.Group(); mixerGroup.position.set(MIXER.x, 0, MIXER.z);
+const mBase = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.3, 2.4), mat(0x6d737a)); mBase.position.y = 0.15;
+const drumSpin = new THREE.Group(); drumSpin.position.y = 1.4;
+const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 0.9, 1.5, 14), mat(0xf28c28)); drum.rotation.z = Math.PI / 2;
+const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.93, 0.93, 0.25, 14), mat(0x3a3f45)); stripe.rotation.z = Math.PI / 2;
+drumSpin.add(drum, stripe);
+const legA = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.1, 0.2), mat(0x3a3f45)); legA.position.set(-0.9, 0.8, 0);
+const legB = legA.clone(); legB.position.x = 0.9;
+mixerGroup.add(mBase, drumSpin, legA, legB); scene.add(mixerGroup);
+
+function makeRing(r, color) {
+  const m = new THREE.Mesh(new THREE.RingGeometry(r - 0.25, r, 40), new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.8, side: THREE.DoubleSide }));
+  m.rotation.x = -Math.PI / 2; m.position.y = 0.06; scene.add(m); return m;
+}
+const mixRing = makeRing(3.6, 0xf28c28); mixRing.position.x = MIXER.x; mixRing.position.z = MIXER.z;
+const plotRing = makeRing(3.6, 0xffffff);
+
+/* ================= HOUSES ================= */
+const needFor = (i) => Math.min(8 + 4 * i, 24);
+const plotPos = (i) => ({ x: 2 + (i % 3) * 8, z: 6 + Math.floor(i / 3) * 8 });
+const PERIM = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
+const houseGroups = [];
+function houseGroup(i) {
+  if (!houseGroups[i]) {
+    const g = new THREE.Group(), p = plotPos(i); g.position.set(p.x, 0, p.z); scene.add(g); houseGroups[i] = g;
+  }
+  return houseGroups[i];
+}
+function addPiece(i, k) {
+  const [dx, dz] = PERIM[k % 8], layer = Math.floor(k / 8);
+  const b = new THREE.Mesh(new THREE.BoxGeometry(1.25, 1, 1.25), mat(k % 2 ? 0xc9573a : 0xd9d2c5));
+  b.position.set(dx * 1.3, 0.5 + layer, dz * 1.3); houseGroup(i).add(b);
+}
+function addRoof(i) {
+  const layers = Math.ceil(needFor(i) / 8);
+  const r = new THREE.Mesh(new THREE.ConeGeometry(2.9, 1.7, 4), mat(0x8b3a2b));
+  r.rotation.y = Math.PI / 4; r.position.y = layers + 0.85; houseGroup(i).add(r);
+}
+for (let i = 0; i < S.house; i++) { for (let k = 0; k < needFor(i); k++) addPiece(i, k); addRoof(i); }
+for (let k = 0; k < S.pieces; k++) addPiece(S.house, k);
+function movePlotRing() { const p = plotPos(S.house); plotRing.position.x = p.x; plotRing.position.z = p.z; }
+movePlotRing();
+
+/* ================= HUD / UI ================= */
+const total = () => S.inv.graut + S.inv.sand + S.inv.brick + S.inv.mortar;
+const cap = () => 10 + 5 * S.up.cap;
+const speed = () => 5 + 0.8 * S.up.speed;
+const mixTime = () => 3 / (1 + 0.4 * S.up.mixer);
+function refreshHUD() {
+  $('coins').textContent = S.coins;
+  $('bag').textContent = total() + '/' + cap();
+  $('graut').textContent = S.inv.graut; $('sand').textContent = S.inv.sand;
+  $('brick').textContent = S.inv.brick; $('mortar').textContent = S.inv.mortar;
+  const need = needFor(S.house);
+  $('houseTxt').textContent = 'House ' + (S.house + 1) + ' • ' + S.pieces + '/' + need;
+  $('houseFill').style.width = (S.pieces / need * 100) + '%';
+}
+function floatText(pos, txt) {
+  const v = pos.clone(); v.y += 2; v.project(camera);
+  const e = document.createElement('div'); e.className = 'float'; e.textContent = txt;
+  e.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; e.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
+  document.body.appendChild(e); setTimeout(() => e.remove(), 900);
+}
+const UP = [
+  { k: 'axe', name: '🪓 Stronger Axe', desc: 'More damage per hit' },
+  { k: 'cap', name: '🎒 Bigger Bag', desc: '+5 carry space' },
+  { k: 'speed', name: '👟 Faster Boots', desc: 'Move faster' },
+  { k: 'mixer', name: '🌀 Turbo Mixer', desc: 'Mix mortar faster' },
+];
+const upCost = (k) => Math.round(60 * Math.pow(1.7, S.up[k]));
+function renderUp() {
+  $('upList').innerHTML = UP.map((u) => {
+    const lvl = S.up[u.k], max = lvl >= 10, c = upCost(u.k);
+    return `<div class="row"><div class="info"><b>${u.name}</b> Lv ${lvl}<br>${u.desc}</div>
+      <button data-k="${u.k}" ${max || S.coins < c ? 'disabled' : ''}>${max ? 'MAX' : '🪙 ' + c}</button></div>`;
+  }).join('');
+}
+$('upList').addEventListener('click', (e) => {
+  const k = e.target.dataset && e.target.dataset.k; if (!k) return;
+  const c = upCost(k); if (S.up[k] >= 10 || S.coins < c) return;
+  S.coins -= c; S.up[k]++; play('upgrade'); refreshHUD(); renderUp(); save();
+});
+$('upBtn').onclick = () => { play('button_click'); renderUp(); $('modal').style.display = 'flex'; };
+$('close').onclick = () => { play('button_click'); $('modal').style.display = 'none'; };
+$('sfxBtn').onclick = () => { sfxOn = !sfxOn; if (!sfxOn) mixLoop(false); $('sfxBtn').classList.toggle('off', !sfxOn); play('button_click'); };
+$('musicBtn').onclick = () => { musicOn = !musicOn; $('musicBtn').classList.toggle('off', !musicOn); play('button_click'); };
+
+/* ================= CONTROLS ================= */
+const joy = { x: 0, y: 0 }, keys = {};
+addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; });
+addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+{
+  const zone = $('joyzone'), base = $('joybase'), knob = $('knob'); let id = null;
+  const move = (e) => {
+    const r = base.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+    let dx = e.clientX - cx, dy = e.clientY - cy; const d = Math.hypot(dx, dy), max = 50;
+    if (d > max) { dx = dx / d * max; dy = dy / d * max; }
+    knob.style.left = (35 + dx) + 'px'; knob.style.top = (35 + dy) + 'px';
+    joy.x = dx / max; joy.y = dy / max;
+  };
+  const end = () => { id = null; joy.x = joy.y = 0; knob.style.left = '35px'; knob.style.top = '35px'; };
+  zone.addEventListener('pointerdown', (e) => { id = e.pointerId; zone.setPointerCapture(id); move(e); });
+  zone.addEventListener('pointermove', (e) => { if (e.pointerId === id) move(e); });
+  zone.addEventListener('pointerup', end); zone.addEventListener('pointercancel', end);
+}
+
+/* ================= GAME LOOP ================= */
+let last = performance.now(), swingCd = 0, swingT = 1, xferT = 0, buildT = 0, hudT = 0, saveT = 0, warnT = 0, mixProg = 0, t = 0;
+const camTarget = new THREE.Vector3();
+
+function collect(n) {
+  const amt = Math.min(2, cap() - total());
+  S.inv[n.type] += amt; play(NODE[n.type].snd);
+  floatText(n.mesh.position, '+' + amt + ' ' + NODE[n.type].name);
+  n.alive = false; n.mesh.visible = false; n.respawn = 5; refreshHUD();
+}
+function completeHouse() {
+  addRoof(S.house);
+  const reward = 150 + 100 * S.house;
+  S.coins += reward; S.house++; S.pieces = 0;
+  play('house_complete'); setTimeout(() => play('coin'), 500);
+  floatText(player.position, '🏠 +' + reward + ' coins');
+  movePlotRing(); refreshHUD(); renderUp(); save();
+}
+function update(dt) {
+  t += dt;
+  const kx = (keys.d || keys.arrowright ? 1 : 0) - (keys.a || keys.arrowleft ? 1 : 0);
+  const kz = (keys.s || keys.arrowdown ? 1 : 0) - (keys.w || keys.arrowup ? 1 : 0);
+  let ix = joy.x + kx, iz = joy.y + kz; const mag = Math.hypot(ix, iz);
+  if (mag > 1) { ix /= mag; iz /= mag; }
+  const moving = mag > 0.08, pp = player.position;
+  if (moving) { pp.x += ix * speed() * dt; pp.z += iz * speed() * dt; }
+  pp.x = Math.max(-68, Math.min(68, pp.x)); pp.z = Math.max(-68, Math.min(68, pp.z));
+  for (const tr of treePts) {
+    const dx = pp.x - tr.x, dz = pp.z - tr.z, d2 = dx * dx + dz * dz;
+    if (d2 < 0.8 && d2 > 0.0001) { const d = Math.sqrt(d2), push = (0.9 - d); pp.x += dx / d * push; pp.z += dz / d * push; }
+  }
+  pp.y = moving ? Math.abs(Math.sin(t * 12)) * 0.12 : 0;
+
+  // nearest resource in axe range
+  let target = null, bd = 2.4 * 2.4;
+  for (const n of nodes) {
+    if (!n.alive) continue;
+    const d2 = (n.x - pp.x) ** 2 + (n.z - pp.z) ** 2;
+    if (d2 < bd) { bd = d2; target = n; }
+  }
+  let face = null;
+  if (target && !moving) face = Math.atan2(target.x - pp.x, target.z - pp.z);
+  else if (moving) face = Math.atan2(ix, iz);
+  if (face !== null) {
+    let d = face - player.rotation.y; d = Math.atan2(Math.sin(d), Math.cos(d)); player.rotation.y += d * Math.min(1, dt * 12);
+  }
+  swingCd -= dt; warnT -= dt;
+  if (target && swingCd <= 0) {
+    if (total() >= cap()) { if (warnT <= 0) { warnT = 2; floatText(pp, 'Bag full!'); } }
+    else {
+      swingCd = 0.6; swingT = 0;
+      target.hp -= 1 + S.up.axe; target.mesh.scale.setScalar(0.8);
+      play('axe_hit', 0.8, 0.9 + Math.random() * 0.2);
+      if (target.hp <= 0) collect(target);
+    }
+  }
+  swingT = Math.min(1, swingT + dt * 3.5);
+  axePivot.rotation.x = -0.4 + Math.sin(swingT * Math.PI) * 1.9;
+
+  for (const n of nodes) {
+    if (n.alive) { const s = n.mesh.scale.x + (1 - n.mesh.scale.x) * Math.min(1, dt * 10); n.mesh.scale.setScalar(s); }
+    else { n.respawn -= dt; if (n.respawn <= 0) { const p = freeSpot(); n.x = p.x; n.z = p.z; n.mesh.position.set(p.x, 0, p.z); n.hp = 3; n.alive = true; n.mesh.visible = true; n.mesh.scale.setScalar(1); } }
+  }
+
+  // ---- mixer ----
+  const nearMixer = (pp.x - MIXER.x) ** 2 + (pp.z - MIXER.z) ** 2 < 3.8 * 3.8;
+  xferT -= dt;
+  if (nearMixer && xferT <= 0) {
+    if (S.inv.graut > 0 && S.mixer.g < 10) { S.inv.graut--; S.mixer.g++; xferT = 0.12; }
+    else if (S.inv.sand > 0 && S.mixer.s < 20) { S.inv.sand--; S.mixer.s++; xferT = 0.12; }
+    else if (S.mixer.out > 0 && total() < cap()) { S.mixer.out--; S.inv.mortar++; xferT = 0.12; }
+  }
+  const mixing = S.mixer.g >= 1 && S.mixer.s >= 2 && S.mixer.out < 10;
+  if (mixing) {
+    mixProg += dt / mixTime(); drumSpin.rotation.x += dt * 5;
+    if (mixProg >= 1) { mixProg = 0; S.mixer.g--; S.mixer.s -= 2; S.mixer.out++; mixDone(); }
+  }
+  mixLoop(mixing && (pp.x - MIXER.x) ** 2 + (pp.z - MIXER.z) ** 2 < 25 * 25);
+
+  // ---- building ----
+  const plot = plotPos(S.house), need = needFor(S.house);
+  const nearPlot = (pp.x - plot.x) ** 2 + (pp.z - plot.z) ** 2 < 4.2 * 4.2;
+  buildT -= dt;
+  if (nearPlot && buildT <= 0 && S.inv.mortar >= 1 && S.inv.brick >= 2 && S.pieces < need) {
+    S.inv.mortar--; S.inv.brick -= 2; addPiece(S.house, S.pieces); S.pieces++; buildT = 0.35;
+    buildPlace(); floatText(new THREE.Vector3(plot.x, 1, plot.z), 'Built!');
+    if (S.pieces >= need) completeHouse();
+  }
+
+  // rings pulse
+  const pulse = 1 + Math.sin(t * 4) * 0.04; mixRing.scale.setScalar(pulse); plotRing.scale.setScalar(pulse);
+
+  // camera
+  camTarget.set(pp.x, 0, pp.z - 1);
+  camera.position.lerp(new THREE.Vector3(camTarget.x, 15, camTarget.z + 11), Math.min(1, dt * 6));
+  camera.lookAt(camTarget);
+
+  // hud (throttled)
+  hudT -= dt;
+  if (hudT <= 0) {
+    hudT = 0.1; refreshHUD();
+    let h;
+    if (S.inv.mortar >= 1 && S.inv.brick >= 2) h = 'Stand on the white ring to build your house';
+    else if (S.mixer.out > 0) h = 'Grab mortar from the Mixer (orange ring)';
+    else if (S.inv.graut >= 1 && S.inv.sand >= 2) h = 'Bring Graut + sand to the Mixer (orange ring)';
+    else if (S.inv.mortar >= 1) h = 'Mortar ready! Now collect bricks in the jungle';
+    else h = 'Go to the jungle and chop Graut, sand and bricks';
+    $('hint').textContent = h;
+    const st = $('station');
+    if (nearMixer) {
+      st.style.display = 'block';
+      st.innerHTML = `Mixer<br>Graut ${S.mixer.g} • Sand ${S.mixer.s} • Mortar ${S.mixer.out}<br>${mixing ? 'Mixing ' + Math.round(mixProg * 100) + '%' : 'Needs 1 Graut + 2 Sand'}`;
+    } else if (nearPlot) {
+      st.style.display = 'block';
+      st.innerHTML = `House ${S.house + 1}<br>${S.pieces}/${need} blocks<br>Each block: 1 mortar + 2 bricks`;
+    } else st.style.display = 'none';
+  }
+  saveT -= dt; if (saveT <= 0) { saveT = 3; save(); }
+}
+function loop(now) {
+  requestAnimationFrame(loop);
+  const dt = Math.min((now - last) / 1000, 0.05); last = now;
+  update(dt); renderer.render(scene, camera);
+}
+document.addEventListener('visibilitychange', () => { save(); if (document.hidden) mixLoop(false); });
+addEventListener('beforeunload', save);
+refreshHUD();
+camera.position.set(player.position.x, 15, player.position.z + 11);
+requestAnimationFrame(loop);

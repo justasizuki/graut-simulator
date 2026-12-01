@@ -34,6 +34,18 @@ jobs:
           sed -i '0,/<activity/s//<activity android:screenOrientation="portrait"/' android/app/src/main/AndroidManifest.xml
           npx cap sync android
 
+      - name: Set app icon
+        run: |
+          RES=android/app/src/main/res
+          # adaptive-icon XML would override the PNGs on Android 8+, so remove it
+          rm -rf $RES/mipmap-anydpi-v26
+          for pair in mdpi:48 hdpi:72 xhdpi:96 xxhdpi:144 xxxhdpi:192; do
+            d=${pair%%:*}; s=${pair##*:}
+            mkdir -p $RES/mipmap-$d
+            convert assets/icon-512.png -resize ${s}x${s} $RES/mipmap-$d/ic_launcher.png
+            cp $RES/mipmap-$d/ic_launcher.png $RES/mipmap-$d/ic_launcher_round.png
+          done
+
       - name: Build debug APK
         working-directory: android
         run: |
@@ -52,5 +64,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Graut Simulator build ${{ github.run_number }}
+          name: Graut Simulator v3 build ${{ github.run_number }}
           files: GrautSimulator.apk

@@ -3,81 +3,171 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#1c2433" />
+<link rel="icon" href="icon-512.png" type="image/png" />
 <title>Graut Simulator</title>
 <style>
-  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
-  html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;font-family:system-ui,Arial,sans-serif;touch-action:none}
-  canvas{display:block;position:fixed;inset:0;z-index:0}
-  #top,#hint,#side,#station,#bar,#joyzone,#mini{z-index:2}
-  .pill{background:linear-gradient(rgba(36,36,56,.8),rgba(18,18,30,.8));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.2);box-shadow:0 2px 8px rgba(0,0,0,.25);color:#fff;border-radius:14px;padding:6px 10px;font-weight:700;font-size:15px;display:flex;gap:6px;align-items:center;white-space:nowrap}
-  #top{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:8px;right:8px;display:flex;flex-wrap:wrap;gap:6px}
-  #hint{position:fixed;top:calc(env(safe-area-inset-top,0px) + 92px);left:50%;transform:translateX(-50%);max-width:90%;text-align:center;font-size:14px}
-  #side{position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 140px);display:flex;flex-direction:column;gap:10px}
-  .btn{width:54px;height:54px;border-radius:16px;border:3px solid #1b1b2a;background:linear-gradient(#ffd966,#ffb81f);box-shadow:0 4px 0 #1b1b2a;font-size:26px;display:flex;align-items:center;justify-content:center;color:#222;font-weight:800}
-  .btn small{font-size:10px;display:block;line-height:1}
-  .btn.off{filter:grayscale(1);opacity:.7}
-  #station{position:fixed;left:50%;bottom:190px;transform:translateX(-50%);display:none;text-align:center;line-height:1.35}
-  #bar{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);transform:translateX(-50%);width:190px;text-align:center;font-size:13px}
-  #bar .track{height:10px;background:#444;border-radius:6px;margin-top:4px;overflow:hidden}
-  #bar .fill{height:100%;width:0;background:#ffc93c}
-  #joyzone{position:fixed;left:0;bottom:0;width:55%;height:42%;touch-action:none}
-  #joybase{position:absolute;left:34px;bottom:calc(env(safe-area-inset-bottom,0px) + 34px);width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.25);border:3px solid rgba(255,255,255,.5)}
-  #knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.85)}
-  .float{position:fixed;transform:translate(-50%,0);color:#fff;font-weight:900;font-size:20px;text-shadow:0 2px 4px #000;pointer-events:none;animation:up .9s ease-out forwards}
+  :root{
+    --ink:#0d1320;
+    --panel:rgba(22,30,44,.88);
+    --panel-solid:#161e2c;
+    --line:rgba(255,255,255,.14);
+    --text:#f5f7fb;
+    --muted:#a9b4c7;
+    --gold:#ffc53d;
+    --green:#3dd68c;
+    --danger:#e5484d;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--text);touch-action:none}
+  button{font:inherit;color:inherit;-webkit-appearance:none;appearance:none}
+  .ic{width:20px;height:20px;flex:none;display:inline-block;vertical-align:middle}
+
+  /* 3D scene canvas */
+  #game{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0}
+
+  /* card surface shared by all HUD panels */
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.28);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+
+  /* resource bar */
+  #hud{position:fixed;z-index:2;top:calc(env(safe-area-inset-top,0px) + 10px);left:10px;right:10px;display:flex;flex-wrap:wrap;gap:6px}
+  .stat{display:flex;align-items:center;gap:7px;height:38px;padding:0 12px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-weight:800;font-size:15px;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.22)}
+  .stat .ic{width:20px;height:20px}
+  .stat.coin .ic{color:var(--gold)}
+  .stat.bag .ic{color:#8fd3ff}
+  .stat.graut .ic{color:#c9ced6}
+  .stat.sand .ic{color:#f0d48f}
+  .stat.brick .ic{color:#ff8a6b}
+  .stat.mortar .ic{color:#ff9f43}
+  .stat.full{background:#8e2a28;border-color:#ff7b72}
+  .stat.bump{animation:bump .35s}
+  @keyframes bump{50%{transform:scale(1.12)}}
+
+  /* objective banner */
+  #hint{position:fixed;z-index:2;top:calc(env(safe-area-inset-top,0px) + 62px);left:10px;right:84px;display:flex;align-items:center;gap:10px;padding:10px 12px;font-size:14px;font-weight:700;line-height:1.35;border-radius:14px}
+  #hintIc{width:34px;height:34px;flex:none;border-radius:10px;background:rgba(255,255,255,.12);display:grid;place-items:center;color:var(--gold)}
+  #hintIc .ic{width:20px;height:20px}
+  #hintTxt{min-width:0}
+
+  /* side action buttons */
+  #side{position:fixed;z-index:2;right:10px;top:calc(env(safe-area-inset-top,0px) + 62px);display:flex;flex-direction:column;gap:8px}
+  .btn{width:60px;height:60px;padding:0;border-radius:16px;border:2px solid var(--ink);background:var(--gold);color:#1c2433;box-shadow:0 4px 0 var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+  .btn .ic{width:24px;height:24px}
+  .btn small{font-size:10px;font-weight:800;line-height:1}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+  .btn.off{background:#4b5568;color:#d4dbe8}
+
+  /* mixer station card */
+  #station{position:fixed;z-index:2;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 186px);display:none;width:max-content;max-width:min(260px,calc(100% - 24px));padding:10px 14px;font-size:14px;line-height:1.4}
+  .st-title{display:flex;align-items:center;gap:7px;font-weight:800;font-size:15px;margin-bottom:4px}
+  .st-title .ic{color:var(--gold)}
+  .st-row{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-weight:700}
+  .st-row .ic{width:17px;height:17px;margin-left:6px}
+  .st-row .ic:first-child{margin-left:0}
+  .st-sub{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:13px;margin-top:3px}
+  .st-sub .ic{width:16px;height:16px}
+  .mbar{height:8px;background:#3a4558;border-radius:5px;margin-top:6px;overflow:hidden}
+  .mbar i{display:block;height:100%;background:var(--gold);transition:width .15s linear}
+
+  /* house progress */
+  #bar{position:fixed;z-index:2;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 14px);width:min(230px,calc(100% - 150px));padding:9px 12px;display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:800}
+  #barTop{display:flex;align-items:center;gap:6px}
+  #barTop .ic{width:16px;height:16px;color:var(--gold)}
+  #bar .track{height:8px;background:#3a4558;border-radius:5px;overflow:hidden}
+  #bar .fill{height:100%;width:0;background:var(--gold);transition:width .25s}
+
+  /* virtual joystick */
+  #joyzone{position:fixed;z-index:2;left:0;bottom:0;width:55%;height:42%;touch-action:none}
+  #joybase{position:absolute;left:30px;bottom:calc(env(safe-area-inset-bottom,0px) + 30px);width:120px;height:120px;border-radius:50%;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.45)}
+  #knob{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.88);box-shadow:0 2px 8px rgba(0,0,0,.25)}
+
+  /* minimap (fixed to its own id so the canvas rule above cannot move it) */
+  #mini{position:fixed;z-index:2;right:12px;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);width:96px;height:96px;border-radius:50%;border:3px solid rgba(255,255,255,.8);box-shadow:0 2px 10px rgba(0,0,0,.4);pointer-events:none}
+
+  /* floating +coins / +graut text */
+  .float{position:fixed;z-index:4;transform:translate(-50%,0);color:#fff;font-weight:900;font-size:18px;text-shadow:0 2px 4px #000;pointer-events:none;white-space:nowrap;display:flex;align-items:center;gap:4px;animation:up .9s ease-out forwards}
+  .float .ic{width:1.1em;height:1.1em}
   @keyframes up{to{transform:translate(-50%,-60px);opacity:0}}
-  #modal{position:fixed;inset:0;background:rgba(0,0,0,.6);display:none;align-items:center;justify-content:center;z-index:5}
-  #panel{background:#2a2a3c;color:#fff;border-radius:20px;width:min(92%,420px);padding:16px}
-  #panel h2{margin:0 0 10px;text-align:center}
-  .row{display:flex;align-items:center;gap:10px;background:#3a3a50;border-radius:14px;padding:10px;margin-bottom:8px}
-  .row .info{flex:1;font-size:14px}.row .info b{font-size:16px}
-  .row button{background:#ffc93c;border:0;border-radius:12px;padding:10px 12px;font-weight:800;font-size:14px}
-  .row button:disabled{background:#777;color:#bbb}
-  #close{width:100%;margin-top:4px;background:#e5484d;color:#fff;border:0;border-radius:12px;padding:12px;font-weight:800;font-size:16px}
-  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #1b1b2a}
-  #hint,#station{white-space:normal}
-  #coinPill.bump{animation:bump .35s}
-  @keyframes bump{50%{transform:scale(1.25);background:#ffc93c;color:#222}}
-  #bagPill.full{background:#e5484d}
-  #mini{position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);width:104px;height:104px;border-radius:50%;border:3px solid rgba(255,255,255,.75);box-shadow:0 2px 10px rgba(0,0,0,.4);pointer-events:none}
-  .mbar{height:8px;background:#444;border-radius:5px;margin:4px auto 0;width:150px;overflow:hidden}
-  .mbar i{display:block;height:100%;background:#f28c28}
-  #tut{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:6}
-  #tut .card{background:#2a2a3c;color:#fff;border-radius:20px;width:min(92%,420px);padding:16px 18px;max-height:90%;overflow:auto}
-  #tut h2{margin:0 0 8px;text-align:center}
-  #tut ol{padding-left:20px;margin:0 0 12px;font-size:15px;line-height:1.4}
-  #tut li{margin-bottom:8px}
-  #tutOk{width:100%;background:#4cd964;color:#12301a;border:0;border-radius:12px;padding:12px;font-weight:800;font-size:16px}
+
+  /* modals */
+  .overlay{position:fixed;inset:0;background:rgba(5,8,14,.66);display:none;align-items:center;justify-content:center;z-index:5;padding:16px}
+  .sheet{background:var(--panel-solid);color:var(--text);border:1px solid var(--line);border-radius:20px;width:min(100%,420px);max-height:92%;overflow:auto;padding:18px}
+  .sheet h2{margin:0 0 12px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:20px;text-align:center}
+  .sheet h2 .ic{color:var(--gold);width:22px;height:22px}
+  .row{display:flex;align-items:center;gap:12px;background:#222c3e;border:1px solid var(--line);border-radius:14px;padding:11px;margin-bottom:8px}
+  .badge{width:44px;height:44px;flex:none;border-radius:12px;background:#33415c;display:grid;place-items:center;color:var(--gold)}
+  .badge .ic{width:24px;height:24px}
+  .info{flex:1;min-width:0;font-size:13px;color:var(--muted);line-height:1.35}
+  .info b{display:block;font-size:15px;color:var(--text)}
+  .lvl{display:flex;gap:3px;margin-top:5px}
+  .lvl i{width:10px;height:6px;border-radius:3px;background:#3a4558}
+  .lvl i.on{background:var(--gold)}
+  .buy{flex:none;background:var(--gold);color:#1c2433;border:0;border-radius:11px;padding:9px 11px;font-weight:800;font-size:14px;display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+  .buy .ic{width:16px;height:16px}
+  .buy:disabled{background:#4b5568;color:#9aa5b8;cursor:default}
+  #close{width:100%;margin-top:6px;background:#2d3850;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px;font-weight:800;font-size:15px;cursor:pointer}
+
+  #tut .sheet ol{padding:0;margin:0 0 14px;list-style:none;counter-reset:s;font-size:14px;line-height:1.45;color:#dbe2ee}
+  #tut .sheet li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
+  #tut .sheet li::before{content:counter(s);flex:none;width:22px;height:22px;border-radius:50%;background:var(--gold);color:#1c2433;font-weight:900;font-size:12px;display:grid;place-items:center;margin-top:1px}
+  #tut .sheet li .ic{width:17px;height:17px;vertical-align:-3px;color:var(--gold)}
+  #tut .sheet b{color:#fff}
+  #tut .sheet .orange{color:#ff9f43}
+  #tutOk{width:100%;background:var(--green);color:#0f2a1c;border:0;border-radius:12px;padding:13px;font-weight:800;font-size:16px;cursor:pointer}
 </style>
 </head>
 <body>
-<div id="top">
-  <div class="pill" id="coinPill">🪙 <span id="coins">0</span></div>
-  <div class="pill" id="bagPill">🎒 <span id="bag">0/10</span></div>
-  <div class="pill">🪣 <span id="graut">0</span></div>
-  <div class="pill">🏖️ <span id="sand">0</span></div>
-  <div class="pill">🧱 <span id="brick">0</span></div>
-  <div class="pill">🥣 <span id="mortar">0</span></div>
+<header id="hud">
+  <div class="stat coin" id="coinPill"><span data-icon="coin"></span><b id="coins">0</b></div>
+  <div class="stat bag" id="bagPill"><span data-icon="bag"></span><b id="bag">0/10</b></div>
+  <div class="stat graut"><span data-icon="graut"></span><b id="graut">0</b></div>
+  <div class="stat sand"><span data-icon="sand"></span><b id="sand">0</b></div>
+  <div class="stat brick"><span data-icon="brick"></span><b id="brick">0</b></div>
+  <div class="stat mortar"><span data-icon="mortar"></span><b id="mortar">0</b></div>
+</header>
+
+<div id="hint" class="card"><span id="hintIc"></span><span id="hintTxt"></span></div>
+
+<nav id="side">
+  <button class="btn" id="upBtn" aria-label="Upgrades"><span data-icon="star"></span><small>Upgrade</small></button>
+  <button class="btn" id="homeBtn" aria-label="Go home"><span data-icon="home"></span><small>Home</small></button>
+  <button class="btn" id="helpBtn" aria-label="How to play"><span data-icon="help"></span><small>Help</small></button>
+  <button class="btn" id="sfxBtn" aria-label="Toggle sound effects"></button>
+  <button class="btn" id="musicBtn" aria-label="Toggle music"></button>
+</nav>
+
+<div id="station" class="card"></div>
+
+<div id="bar" class="card">
+  <div id="barTop"><span data-icon="home"></span><span id="houseTxt">House 1</span></div>
+  <div class="track"><div class="fill" id="houseFill"></div></div>
 </div>
-<div id="hint" class="pill"></div>
-<div id="side">
-  <div class="btn" id="upBtn">⭐<small>Upgrade</small></div>
-  <div class="btn" id="homeBtn">🏠<small>Home</small></div>
-  <div class="btn" id="helpBtn">❓<small>Help</small></div>
-  <div class="btn" id="sfxBtn">🔊</div>
-  <div class="btn" id="musicBtn">🎵</div>
-</div>
-<div id="station" class="pill"></div>
-<div id="bar" class="pill" style="flex-direction:column;align-items:stretch"><div id="houseTxt">House 1</div><div class="track"><div class="fill" id="houseFill"></div></div></div>
+
 <div id="joyzone"><div id="joybase"><div id="knob"></div></div></div>
 <canvas id="mini" width="208" height="208"></canvas>
-<div id="tut"><div class="card"><h2>🏗️ How to build</h2><ol>
-<li>🌲 Walk into the jungle. You <b>auto-chop</b> 🪣 Graut sacks and 🏖️ Sand piles.</li>
-<li>🌀 Step into the <b style="color:#f28c28">ORANGE ring</b>. Graut + Sand drop into the Mixer by themselves and it makes 🥣 mortar. Stay to pick it up.</li>
-<li>🧱 Chop <b>Bricks</b> in the jungle. <u>Bricks do NOT go in the mixer.</u></li>
-<li>🏠 Stand in the <b>WHITE ring</b>. Each block uses 1 🥣 + 2 🧱 and builds automatically.</li>
-<li>🧭 Lost? Follow the <b>colored arrow</b> over your head, check the minimap, or tap 🏠 <b>Home</b>.</li>
-</ol><button id="tutOk">Let's build!</button></div></div>
-<div id="modal"><div id="panel"><h2>⭐ Upgrades</h2><div id="upList"></div><button id="close">Close</button></div></div>
+
+<div id="tut" class="overlay">
+  <div class="sheet">
+    <h2><span data-icon="hammer"></span>How to build</h2>
+    <ol>
+      <li><span><span data-icon="tree"></span> Walk into the jungle. You <b>auto-chop</b> graut sacks and sand piles.</span></li>
+      <li><span>Step into the <b class="orange">orange ring</b>. Graut and sand drop into the mixer by themselves and it makes mortar. Stay to pick it up.</span></li>
+      <li><span>Chop <b>bricks</b> in the jungle. <u>Bricks do not go in the mixer.</u></span></li>
+      <li><span>Stand in the <b>white ring</b>. Each block uses 1 mortar and 2 bricks and builds automatically.</span></li>
+      <li><span>Lost? Follow the <b>colored arrow</b> over your head, check the minimap, or tap <b>Home</b>.</span></li>
+    </ol>
+    <button id="tutOk">Let's build!</button>
+  </div>
+</div>
+
+<div id="modal" class="overlay">
+  <div class="sheet">
+    <h2><span data-icon="star"></span>Upgrades</h2>
+    <div id="upList"></div>
+    <button id="close">Close</button>
+  </div>
+</div>
+
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

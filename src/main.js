@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { icon, hydrate } from './icons.js';
 
 const $ = (id) => document.getElementById(id);
 const rnd = (a, b) => a + Math.random() * (b - a);
+hydrate(document);
 
 /* ================= SAVE ================= */
 const SAVE_KEY = 'graut_save_v1';
@@ -70,6 +72,7 @@ addEventListener('pointerdown', () => { if (ac.state !== 'running') ac.resume();
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.setSize(innerWidth, innerHeight);
+renderer.domElement.id = 'game';
 document.body.appendChild(renderer.domElement);
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x8fd3ff);
@@ -269,20 +272,20 @@ function nearestNode(type) {
 }
 function objective() {
   const pl = plotPos(S.house);
-  const PLOT = { x: pl.x, z: pl.z, color: 0xffffff, icon: '🏠', text: 'Stand in the WHITE ring to build (1 mortar + 2 bricks per block)' };
-  const MIX = { x: MIXER.x, z: MIXER.z, color: 0xf28c28, icon: '🌀' };
-  const jungle = (type, text) => { const n = nearestNode(type); return { x: n ? n.x : 0, z: n ? n.z : -30, color: 0x4cd964, icon: '🌲', text }; };
+  const PLOT = { x: pl.x, z: pl.z, color: 0xffffff, icon: 'home', text: 'Stand in the WHITE ring to build (1 mortar + 2 bricks per block)' };
+  const MIX = { x: MIXER.x, z: MIXER.z, color: 0xf28c28, icon: 'mixer' };
+  const jungle = (type, text) => { const n = nearestNode(type); return { x: n ? n.x : 0, z: n ? n.z : -30, color: 0x4cd964, icon: 'tree', text }; };
   if (S.inv.mortar >= 1 && S.inv.brick >= 2) return PLOT;
   if (S.mixer.out > 0 && total() < cap()) return { ...MIX, text: 'Step in the ORANGE ring to pick up your mortar' };
   if ((S.inv.graut > 0 && S.mixer.g < 10) || (S.inv.sand > 0 && S.mixer.s < 20)) return { ...MIX, text: 'Drop Graut + Sand in the Mixer (ORANGE ring)' };
   const mixing = S.mixer.g >= 1 && S.mixer.s >= 2;
   const mortarSoon = S.inv.mortar >= 1 || S.mixer.out > 0 || mixing;
-  if (mortarSoon && S.inv.brick < 2) return jungle('brick', 'Chop 🧱 Bricks (they go to the HOUSE, not the mixer)');
+  if (mortarSoon && S.inv.brick < 2) return jungle('brick', 'Chop bricks (they go to the house, not the mixer)');
   if (mortarSoon) return { ...MIX, text: 'Mixer is making mortar… wait in the ORANGE ring' };
   if (total() >= cap()) return { ...PLOT, text: 'Bag full! Build, or empty into the Mixer' };
-  if (S.inv.graut + S.mixer.g < 1) return jungle('graut', 'Chop a 🪣 Graut sack in the jungle');
-  if (S.inv.sand + S.mixer.s < 2) return jungle('sand', 'Chop 🏖️ Sand piles (need 2 per mortar)');
-  return jungle('brick', 'Chop 🧱 Bricks in the jungle');
+  if (S.inv.graut + S.mixer.g < 1) return jungle('graut', 'Chop a graut sack in the jungle');
+  if (S.inv.sand + S.mixer.s < 2) return jungle('sand', 'Chop sand piles (need 2 per mortar)');
+  return jungle('brick', 'Chop bricks in the jungle');
 }
 const MINI_COL = { graut: '#c9ced6', sand: '#f0d48f', brick: '#e0623f' };
 const mini = $('mini'), mctx = mini.getContext('2d'), MR = 32;
@@ -305,34 +308,44 @@ function drawMini() {
 }
 function floatText(pos, txt) {
   const v = pos.clone(); v.y += 2; v.project(camera);
-  const e = document.createElement('div'); e.className = 'float'; e.textContent = txt;
+  const e = document.createElement('div'); e.className = 'float'; e.innerHTML = txt;
   e.style.left = ((v.x + 1) / 2 * innerWidth) + 'px'; e.style.top = ((1 - v.y) / 2 * innerHeight) + 'px';
   document.body.appendChild(e); setTimeout(() => e.remove(), 900);
 }
 const UP = [
-  { k: 'axe', name: '🪓 Stronger Axe', desc: 'More damage per hit' },
-  { k: 'cap', name: '🎒 Bigger Bag', desc: '+5 carry space' },
-  { k: 'speed', name: '👟 Faster Boots', desc: 'Move faster' },
-  { k: 'mixer', name: '🌀 Turbo Mixer', desc: 'Mix mortar faster' },
-  { k: 'reach', name: '🧲 Long Reach', desc: 'Chop from farther away' },
+  { k: 'axe', icon: 'axe', name: 'Stronger Axe', desc: 'More damage per hit' },
+  { k: 'cap', icon: 'bag', name: 'Bigger Bag', desc: '+5 carry space' },
+  { k: 'speed', icon: 'boots', name: 'Faster Boots', desc: 'Move faster' },
+  { k: 'mixer', icon: 'mixer', name: 'Turbo Mixer', desc: 'Mix mortar faster' },
+  { k: 'reach', icon: 'magnet', name: 'Long Reach', desc: 'Chop from farther away' },
 ];
 const upCost = (k) => Math.round(60 * Math.pow(1.7, S.up[k]));
 function renderUp() {
   $('upList').innerHTML = UP.map((u) => {
     const lvl = S.up[u.k], max = lvl >= 10, c = upCost(u.k);
-    return `<div class="row"><div class="info"><b>${u.name}</b> Lv ${lvl}<br>${u.desc}</div>
-      <button data-k="${u.k}" ${max || S.coins < c ? 'disabled' : ''}>${max ? 'MAX' : '🪙 ' + c}</button></div>`;
+    const pips = Array.from({ length: 10 }, (_, i) => `<i class="${i < lvl ? 'on' : ''}"></i>`).join('');
+    const label = max ? 'MAX' : icon('coin') + '<span>' + c + '</span>';
+    return `<div class="row"><div class="badge">${icon(u.icon)}</div>
+      <div class="info"><b>${u.name}</b>Level ${lvl}/10 · ${u.desc}<div class="lvl">${pips}</div></div>
+      <button class="buy" data-k="${u.k}" ${max || S.coins < c ? 'disabled' : ''}>${label}</button></div>`;
   }).join('');
 }
 $('upList').addEventListener('click', (e) => {
-  const k = e.target.dataset && e.target.dataset.k; if (!k) return;
+  const btn = e.target.closest('button[data-k]'); if (!btn || btn.disabled) return;
+  const k = btn.dataset.k;
   const c = upCost(k); if (S.up[k] >= 10 || S.coins < c) return;
   S.coins -= c; S.up[k]++; play('upgrade'); refreshHUD(); renderUp(); save();
 });
 $('upBtn').onclick = () => { play('button_click'); renderUp(); $('modal').style.display = 'flex'; };
 $('close').onclick = () => { play('button_click'); $('modal').style.display = 'none'; };
-$('sfxBtn').onclick = () => { sfxOn = !sfxOn; S.sfx = sfxOn; if (!sfxOn) mixLoop(false); $('sfxBtn').classList.toggle('off', !sfxOn); play('button_click'); save(); };
-$('musicBtn').onclick = () => { musicOn = !musicOn; S.music = musicOn; $('musicBtn').classList.toggle('off', !musicOn); play('button_click'); save(); };
+function paintToggles() {
+  $('sfxBtn').innerHTML = icon(sfxOn ? 'sound' : 'soundOff') + '<small>Sound</small>';
+  $('sfxBtn').classList.toggle('off', !sfxOn);
+  $('musicBtn').innerHTML = icon(musicOn ? 'music' : 'musicOff') + '<small>Music</small>';
+  $('musicBtn').classList.toggle('off', !musicOn);
+}
+$('sfxBtn').onclick = () => { sfxOn = !sfxOn; S.sfx = sfxOn; if (!sfxOn) mixLoop(false); paintToggles(); play('button_click'); save(); };
+$('musicBtn').onclick = () => { musicOn = !musicOn; S.music = musicOn; paintToggles(); play('button_click'); save(); };
 // Home: teleport to the base, between the Mixer and the house plot
 $('homeBtn').onclick = () => {
   play('button_click'); burst(player.position.x, 1, player.position.z, 0xffffff, 8);
@@ -369,7 +382,7 @@ function collect(n) {
   const crit = Math.random() < 0.15; // lucky hit = double drop
   const amt = Math.min(crit ? 4 : 2, cap() - total());
   S.inv[n.type] += amt; play(NODE[n.type].snd);
-  floatText(n.mesh.position, (crit ? '⭐ LUCKY ' : '') + '+' + amt + ' ' + NODE[n.type].name);
+  floatText(n.mesh.position, (crit ? icon('sparkle') + ' LUCKY ' : '') + '+' + amt + ' ' + NODE[n.type].name);
   burst(n.x, 0.6, n.z, NODE[n.type].col, crit ? 18 : 9); buzz(15);
   n.alive = false; n.mesh.visible = false; n.respawn = 5; refreshHUD();
 }
@@ -379,7 +392,7 @@ function completeHouse() {
   S.coins += reward; S.house++; S.pieces = 0;
   play('house_complete'); setTimeout(() => play('coin'), 500); buzz([60, 40, 60]);
   [0xffc93c, 0xe5484d, 0x4cd964, 0x4a90e2, 0xffffff].forEach((c) => burst(player.position.x, 1.5, player.position.z, c, 14, 6));
-  floatText(player.position, '🏠 +' + reward + ' coins');
+  floatText(player.position, icon('home') + ' +' + reward + ' coins');
   movePlotRing(); refreshHUD(); renderUp(); save();
 }
 function update(dt) {
@@ -473,16 +486,22 @@ function update(dt) {
   hudT -= dt;
   if (hudT <= 0) {
     hudT = 0.1; refreshHUD(); drawMini();
-    $('hint').textContent = ob.icon + ' ' + ob.text;
+    $('hintIc').innerHTML = icon(ob.icon); $('hintTxt').textContent = ob.text;
     const st = $('station');
     if (nearMixer) {
       st.style.display = 'block';
-      st.innerHTML = `🌀 Mixer<br>🪣 ${S.mixer.g} • 🏖️ ${S.mixer.s} • 🥣 ${S.mixer.out} ready<br>${mixing ? 'Mixing ' + Math.round(mixProg * 100) + '%' : 'Needs 1 Graut + 2 Sand'}`
-        + `<div class="mbar"><i style="width:${mixing ? Math.round(mixProg * 100) : 0}%"></i></div>`
-        + (S.inv.brick > 0 ? '<br>🧱 Bricks go to the WHITE ring, not here' : '');
+      const pct = mixing ? Math.round(mixProg * 100) : 0;
+      st.innerHTML = `<div class="st-title">${icon('mixer')}Mixer</div>`
+        + `<div class="st-row">${icon('graut')}${S.mixer.g}${icon('sand')}${S.mixer.s}${icon('mortar')}${S.mixer.out} ready</div>`
+        + `<div class="st-sub">${mixing ? 'Mixing ' + pct + '%' : 'Needs 1 graut + 2 sand'}</div>`
+        + `<div class="mbar"><i style="width:${pct}%"></i></div>`
+        + (S.inv.brick > 0 ? `<div class="st-sub">${icon('brick')}Bricks go to the white ring, not here</div>` : '');
     } else if (nearPlot) {
       st.style.display = 'block';
-      st.innerHTML = `🏠 House ${S.house + 1} • ${S.pieces}/${need} blocks<br>Each block = 1 🥣 + 2 🧱<br>You have: 🥣 ${S.inv.mortar} • 🧱 ${S.inv.brick}`;
+      st.innerHTML = `<div class="st-title">${icon('home')}House ${S.house + 1}</div>`
+        + `<div class="st-row">${S.pieces}/${need} blocks built</div>`
+        + `<div class="st-sub">Each block = 1 mortar + 2 bricks</div>`
+        + `<div class="st-row">${icon('mortar')}${S.inv.mortar}${icon('brick')}${S.inv.brick} in your bag</div>`;
     } else st.style.display = 'none';
   }
   saveT -= dt; if (saveT <= 0) { saveT = 3; save(); }
@@ -494,7 +513,7 @@ function loop(now) {
 }
 document.addEventListener('visibilitychange', () => { save(); if (document.hidden) mixLoop(false); });
 addEventListener('beforeunload', save);
-$('sfxBtn').classList.toggle('off', !sfxOn); $('musicBtn').classList.toggle('off', !musicOn);
+paintToggles();
 if (!S.tut) $('tut').style.display = 'flex';
 refreshHUD();
 camera.position.set(player.position.x, 15, player.position.z + 11);

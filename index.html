@@ -8,12 +8,12 @@
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none}
   html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;font-family:system-ui,Arial,sans-serif;touch-action:none}
   canvas{display:block;position:fixed;inset:0;z-index:0}
-  #top,#hint,#side,#station,#bar,#joyzone{z-index:2}
-  .pill{background:rgba(20,20,30,.72);color:#fff;border-radius:14px;padding:6px 10px;font-weight:700;font-size:15px;display:flex;gap:6px;align-items:center;white-space:nowrap}
+  #top,#hint,#side,#station,#bar,#joyzone,#mini{z-index:2}
+  .pill{background:linear-gradient(rgba(36,36,56,.8),rgba(18,18,30,.8));backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.2);box-shadow:0 2px 8px rgba(0,0,0,.25);color:#fff;border-radius:14px;padding:6px 10px;font-weight:700;font-size:15px;display:flex;gap:6px;align-items:center;white-space:nowrap}
   #top{position:fixed;top:calc(env(safe-area-inset-top,0px) + 8px);left:8px;right:8px;display:flex;flex-wrap:wrap;gap:6px}
   #hint{position:fixed;top:calc(env(safe-area-inset-top,0px) + 92px);left:50%;transform:translateX(-50%);max-width:90%;text-align:center;font-size:14px}
   #side{position:fixed;right:10px;top:calc(env(safe-area-inset-top,0px) + 140px);display:flex;flex-direction:column;gap:10px}
-  .btn{width:58px;height:58px;border-radius:16px;border:3px solid #1b1b2a;background:#ffc93c;font-size:26px;display:flex;align-items:center;justify-content:center;color:#222;font-weight:800}
+  .btn{width:54px;height:54px;border-radius:16px;border:3px solid #1b1b2a;background:linear-gradient(#ffd966,#ffb81f);box-shadow:0 4px 0 #1b1b2a;font-size:26px;display:flex;align-items:center;justify-content:center;color:#222;font-weight:800}
   .btn small{font-size:10px;display:block;line-height:1}
   .btn.off{filter:grayscale(1);opacity:.7}
   #station{position:fixed;left:50%;bottom:190px;transform:translateX(-50%);display:none;text-align:center;line-height:1.35}
@@ -33,12 +33,26 @@
   .row button{background:#ffc93c;border:0;border-radius:12px;padding:10px 12px;font-weight:800;font-size:14px}
   .row button:disabled{background:#777;color:#bbb}
   #close{width:100%;margin-top:4px;background:#e5484d;color:#fff;border:0;border-radius:12px;padding:12px;font-weight:800;font-size:16px}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 #1b1b2a}
+  #hint,#station{white-space:normal}
+  #coinPill.bump{animation:bump .35s}
+  @keyframes bump{50%{transform:scale(1.25);background:#ffc93c;color:#222}}
+  #bagPill.full{background:#e5484d}
+  #mini{position:fixed;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 14px);width:104px;height:104px;border-radius:50%;border:3px solid rgba(255,255,255,.75);box-shadow:0 2px 10px rgba(0,0,0,.4);pointer-events:none}
+  .mbar{height:8px;background:#444;border-radius:5px;margin:4px auto 0;width:150px;overflow:hidden}
+  .mbar i{display:block;height:100%;background:#f28c28}
+  #tut{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:6}
+  #tut .card{background:#2a2a3c;color:#fff;border-radius:20px;width:min(92%,420px);padding:16px 18px;max-height:90%;overflow:auto}
+  #tut h2{margin:0 0 8px;text-align:center}
+  #tut ol{padding-left:20px;margin:0 0 12px;font-size:15px;line-height:1.4}
+  #tut li{margin-bottom:8px}
+  #tutOk{width:100%;background:#4cd964;color:#12301a;border:0;border-radius:12px;padding:12px;font-weight:800;font-size:16px}
 </style>
 </head>
 <body>
 <div id="top">
-  <div class="pill">🪙 <span id="coins">0</span></div>
-  <div class="pill">🎒 <span id="bag">0/10</span></div>
+  <div class="pill" id="coinPill">🪙 <span id="coins">0</span></div>
+  <div class="pill" id="bagPill">🎒 <span id="bag">0/10</span></div>
   <div class="pill">🪣 <span id="graut">0</span></div>
   <div class="pill">🏖️ <span id="sand">0</span></div>
   <div class="pill">🧱 <span id="brick">0</span></div>
@@ -47,12 +61,22 @@
 <div id="hint" class="pill"></div>
 <div id="side">
   <div class="btn" id="upBtn">⭐<small>Upgrade</small></div>
+  <div class="btn" id="homeBtn">🏠<small>Home</small></div>
+  <div class="btn" id="helpBtn">❓<small>Help</small></div>
   <div class="btn" id="sfxBtn">🔊</div>
   <div class="btn" id="musicBtn">🎵</div>
 </div>
 <div id="station" class="pill"></div>
 <div id="bar" class="pill" style="flex-direction:column;align-items:stretch"><div id="houseTxt">House 1</div><div class="track"><div class="fill" id="houseFill"></div></div></div>
 <div id="joyzone"><div id="joybase"><div id="knob"></div></div></div>
+<canvas id="mini" width="208" height="208"></canvas>
+<div id="tut"><div class="card"><h2>🏗️ How to build</h2><ol>
+<li>🌲 Walk into the jungle. You <b>auto-chop</b> 🪣 Graut sacks and 🏖️ Sand piles.</li>
+<li>🌀 Step into the <b style="color:#f28c28">ORANGE ring</b>. Graut + Sand drop into the Mixer by themselves and it makes 🥣 mortar. Stay to pick it up.</li>
+<li>🧱 Chop <b>Bricks</b> in the jungle. <u>Bricks do NOT go in the mixer.</u></li>
+<li>🏠 Stand in the <b>WHITE ring</b>. Each block uses 1 🥣 + 2 🧱 and builds automatically.</li>
+<li>🧭 Lost? Follow the <b>colored arrow</b> over your head, check the minimap, or tap 🏠 <b>Home</b>.</li>
+</ol><button id="tutOk">Let's build!</button></div></div>
 <div id="modal"><div id="panel"><h2>⭐ Upgrades</h2><div id="upList"></div><button id="close">Close</button></div></div>
 <script type="module" src="/src/main.js"></script>
 </body>

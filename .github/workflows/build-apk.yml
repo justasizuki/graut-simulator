@@ -34,6 +34,9 @@ jobs:
           sed -i '0,/<activity/s//<activity android:screenOrientation="portrait"/' android/app/src/main/AndroidManifest.xml
           npx cap sync android
 
+      - name: Install ImageMagick
+        run: sudo apt-get update && sudo apt-get install -y imagemagick
+
       - name: Set app icon
         run: |
           RES=android/app/src/main/res
@@ -64,5 +67,5 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Graut Simulator v3 build ${{ github.run_number }}
+          name: Graut Simulator v4 build ${{ github.run_number }}
           files: GrautSimulator.apk

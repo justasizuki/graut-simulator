@@ -1,4 +1,4 @@
-# Graut Simulator v3
+# Graut Simulator v4
 
 Collect graut (cement), sand and bricks in the jungle, mix mortar, and build houses.
 
@@ -16,6 +16,10 @@ Push to `main`. GitHub Actions builds `GrautSimulator.apk`, which is attached to
 - `public/icon-512.png`: app icon source (used for the favicon and the Android launcher icon)
 - `public/sounds/`: sound effects
 - `.github/workflows/build-apk.yml`: APK build pipeline
+
+## Changes in v4
+- Android build installs ImageMagick so the app icon step works on GitHub runners
+- Version bump to 4.0.0
 
 ## Changes in v3
 - Emoji replaced with vector icons throughout the HUD, tutorial, upgrades and messages

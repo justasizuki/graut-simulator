@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<meta name="theme-color" content="#1c2433" />
+<link rel="icon" href="icon-512.png" type="image/png" />
+<title>Graut Simulator</title>
+<style>
+  :root{
+    --ink:#0d1320;
+    --panel:rgba(22,30,44,.88);
+    --panel-solid:#161e2c;
+    --line:rgba(255,255,255,.14);
+    --text:#f5f7fb;
+    --muted:#a9b4c7;
+    --gold:#ffc53d;
+    --green:#3dd68c;
+    --danger:#e5484d;
+    --joy:120px;--knob:50px;--mini:96px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+  html,body{margin:0;height:100%;overflow:hidden;background:#8fd3ff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;color:var(--text);touch-action:none;overscroll-behavior:none}
+  button{touch-action:manipulation;font:inherit;color:inherit;-webkit-appearance:none;appearance:none}
+  .ic{width:20px;height:20px;flex:none;display:inline-block;vertical-align:middle}
+
+  /* 3D scene canvas */
+  #game{position:fixed;inset:0;width:100%;height:100%;display:block;z-index:0;touch-action:none}
+
+  /* card surface shared by all HUD panels */
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 6px 18px rgba(0,0,0,.28);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+
+  /* top stack: resources, objective, house progress and the side buttons live in one grid,
+     so they can never overlap each other, whatever the screen shape or however the stats wrap */
+  #top{position:fixed;z-index:2;top:calc(env(safe-area-inset-top,0px) + 8px);left:calc(env(safe-area-inset-left,0px) + 10px);right:calc(env(safe-area-inset-right,0px) + 10px);display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto auto 1fr;column-gap:8px;row-gap:6px;align-items:start;pointer-events:none}
+
+  /* resource bar */
+  #hud{grid-column:1 / 3;grid-row:1;display:flex;flex-wrap:wrap;gap:5px}
+  .stat{flex:0 1 auto;display:flex;align-items:center;justify-content:center;gap:6px;height:34px;padding:0 10px;background:var(--panel);border:1px solid var(--line);border-radius:12px;font-weight:800;font-size:14px;white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.22)}
+  .stat .ic{width:19px;height:19px}
+  .stat.coin .ic{color:var(--gold)}
+  .stat.bag .ic{color:#8fd3ff}
+  .stat.graut .ic{color:#c9ced6}
+  .stat.sand .ic{color:#f0d48f}
+  .stat.brick .ic{color:#ff8a6b}
+  .stat.mortar .ic{color:#ff9f43}
+  .stat.full{background:#8e2a28;border-color:#ff7b72}
+  .stat.bump{animation:bump .35s}
+  @keyframes bump{50%{transform:scale(1.12)}}
+
+  /* objective banner */
+  #hint{grid-column:1;grid-row:2;display:flex;align-items:center;gap:10px;padding:8px 10px;font-size:13px;font-weight:700;line-height:1.35;border-radius:14px}
+  #hintIc{width:30px;height:30px;flex:none;border-radius:10px;background:rgba(255,255,255,.12);display:grid;place-items:center;color:var(--gold)}
+  #hintIc .ic{width:19px;height:19px}
+  #hintTxt{min-width:0}
+
+  /* side action buttons */
+  #side{grid-column:2;grid-row:2 / 5;display:flex;flex-direction:column;gap:8px}
+  .btn{pointer-events:auto;width:56px;height:56px;padding:0;border-radius:16px;border:2px solid var(--ink);background:var(--gold);color:#1c2433;box-shadow:0 4px 0 var(--ink);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;cursor:pointer}
+  .btn .ic{width:22px;height:22px}
+  .btn small{font-size:10px;font-weight:800;line-height:1}
+  .btn:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ink)}
+  .btn.off{background:#4b5568;color:#d4dbe8}
+
+  /* mixer / house station card: sits just above the joystick row */
+  #station{position:fixed;z-index:2;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + var(--joy) + 70px);display:none;width:max-content;max-width:min(260px,calc(100% - 24px));padding:10px 14px;font-size:14px;line-height:1.4;pointer-events:none}
+  .st-title{display:flex;align-items:center;gap:7px;font-weight:800;font-size:15px;margin-bottom:4px}
+  .st-title .ic{color:var(--gold)}
+  .st-row{display:flex;align-items:center;flex-wrap:wrap;gap:5px;font-weight:700}
+  .st-row .ic{width:17px;height:17px;margin-left:6px}
+  .st-row .ic:first-child{margin-left:0}
+  .st-sub{display:flex;align-items:center;gap:5px;color:var(--muted);font-size:13px;margin-top:3px}
+  .st-sub .ic{width:16px;height:16px}
+  .mbar{height:8px;background:#3a4558;border-radius:5px;margin-top:6px;overflow:hidden}
+  .mbar i{display:block;height:100%;background:var(--gold);transition:width .15s linear}
+
+  /* house progress (part of the top stack in portrait, bottom centre in landscape) */
+  #bar{grid-column:1;grid-row:3;padding:8px 12px;display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:800}
+  #barTop{display:flex;align-items:center;gap:6px}
+  #barTop .ic{width:16px;height:16px;color:var(--gold)}
+  #bar .track{height:8px;background:#3a4558;border-radius:5px;overflow:hidden}
+  #bar .fill{height:100%;width:0;background:var(--gold);transition:width .25s}
+
+  /* virtual joystick (sized from CSS variables so portrait and landscape both work) */
+  #joyzone{position:fixed;z-index:2;left:0;bottom:0;width:calc(var(--joy) + 110px);height:calc(var(--joy) + 110px);touch-action:none}
+  #joybase{position:absolute;left:calc(env(safe-area-inset-left,0px) + 24px);bottom:calc(env(safe-area-inset-bottom,0px) + 24px);width:var(--joy);height:var(--joy);border-radius:50%;background:rgba(255,255,255,.2);border:2px solid rgba(255,255,255,.45)}
+  #knob{position:absolute;left:50%;top:50%;width:var(--knob);height:var(--knob);margin:calc(var(--knob) / -2) 0 0 calc(var(--knob) / -2);border-radius:50%;background:rgba(255,255,255,.88);box-shadow:0 2px 8px rgba(0,0,0,.25);will-change:transform}
+
+  /* minimap (fixed to its own id so the canvas rule above cannot move it) */
+  #mini{position:fixed;z-index:2;right:calc(env(safe-area-inset-right,0px) + 12px);bottom:calc(env(safe-area-inset-bottom,0px) + 18px);width:var(--mini);height:var(--mini);border-radius:50%;border:3px solid rgba(255,255,255,.8);box-shadow:0 2px 10px rgba(0,0,0,.4);pointer-events:none}
+
+  /* floating +coins / +graut text */
+  .float{position:fixed;z-index:4;transform:translate(-50%,0);color:#fff;font-weight:900;font-size:18px;text-shadow:0 2px 4px #000;pointer-events:none;white-space:nowrap;display:flex;align-items:center;gap:4px;animation:up .9s ease-out forwards}
+  .float .ic{width:1.1em;height:1.1em}
+  @keyframes up{to{transform:translate(-50%,-60px);opacity:0}}
+
+  /* modals */
+  .overlay{position:fixed;inset:0;background:rgba(5,8,14,.66);display:none;align-items:center;justify-content:center;z-index:5;padding:max(14px,env(safe-area-inset-top,0px)) max(14px,env(safe-area-inset-right,0px)) max(14px,env(safe-area-inset-bottom,0px)) max(14px,env(safe-area-inset-left,0px));touch-action:none}
+  .sheet{background:var(--panel-solid);color:var(--text);border:1px solid var(--line);border-radius:20px;width:min(100%,420px);max-height:100%;overflow:auto;overscroll-behavior:contain;touch-action:pan-y;-webkit-overflow-scrolling:touch;padding:18px}
+  .sheet h2{margin:0 0 12px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:20px;text-align:center}
+  .sheet h2 .ic{color:var(--gold);width:22px;height:22px}
+  .row{display:flex;align-items:center;gap:12px;background:#222c3e;border:1px solid var(--line);border-radius:14px;padding:11px;margin-bottom:8px}
+  .badge{width:44px;height:44px;flex:none;border-radius:12px;background:#33415c;display:grid;place-items:center;color:var(--gold)}
+  .badge .ic{width:24px;height:24px}
+  .info{flex:1;min-width:0;font-size:13px;color:var(--muted);line-height:1.35}
+  .info b{display:block;font-size:15px;color:var(--text)}
+  .lvl{display:flex;gap:3px;margin-top:5px}
+  .lvl i{width:10px;height:6px;border-radius:3px;background:#3a4558}
+  .lvl i.on{background:var(--gold)}
+  .buy{flex:none;background:var(--gold);color:#1c2433;border:0;border-radius:11px;padding:9px 11px;font-weight:800;font-size:14px;display:flex;align-items:center;gap:6px;cursor:pointer;white-space:nowrap}
+  .buy .ic{width:16px;height:16px}
+  .buy:disabled{background:#4b5568;color:#9aa5b8;cursor:default}
+  #close{width:100%;margin-top:6px;background:#2d3850;color:var(--text);border:1px solid var(--line);border-radius:12px;padding:12px;font-weight:800;font-size:15px;cursor:pointer}
+
+  #tut .sheet ol{padding:0;margin:0 0 14px;list-style:none;counter-reset:s;font-size:14px;line-height:1.45;color:#dbe2ee}
+  #tut .sheet li{counter-increment:s;display:flex;gap:10px;align-items:flex-start;margin-bottom:10px}
+  #tut .sheet li::before{content:counter(s);flex:none;width:22px;height:22px;border-radius:50%;background:var(--gold);color:#1c2433;font-weight:900;font-size:12px;display:grid;place-items:center;margin-top:1px}
+  #tut .sheet li .ic{width:17px;height:17px;vertical-align:-3px;color:var(--gold)}
+  #tut .sheet b{color:#fff}
+  #tut .sheet .orange{color:#ff9f43}
+  .srow{display:flex;align-items:center;gap:12px;background:#222c3e;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px;font-size:14px}
+  .srow.got{border-color:rgba(255,197,61,.55)}
+  .sl{width:34px;height:34px;flex:none;border-radius:10px;background:#33415c;display:grid;place-items:center;color:var(--gold)}
+  .sl .ic{width:18px;height:18px}
+  .sg{flex:1;min-width:0;color:var(--muted);line-height:1.35}
+  .sg b{display:block;color:var(--text);font-size:14px}
+  .sv{font-weight:800;color:var(--text)}
+  .sheet .grp-title{font-size:12px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin:14px 2px 6px}
+  .sheet .grp-title span{color:var(--text);margin-left:6px}
+  .pick{flex:none;min-width:64px;padding:8px 10px;border-radius:10px;border:0;background:var(--green);color:#0f2a1c;font-weight:800;font-size:13px;cursor:pointer}
+  .pick.off{background:#4b5568;color:#d4dbe8}
+  .slider{width:100%;margin:4px 0 10px;accent-color:var(--gold)}
+  .danger{width:100%;margin:10px 0 8px;background:#3a1f22;color:#ffb4b0;border:1px solid #7a3a3f;border-radius:12px;padding:12px;font-weight:800;font-size:14px;cursor:pointer}
+  #setClose{width:100%;background:var(--gold);color:#1c2433;border:0;border-radius:12px;padding:12px;font-weight:800;font-size:15px;cursor:pointer}
+  #tutOk{width:100%;background:var(--green);color:#0f2a1c;border:0;border-radius:12px;padding:13px;font-weight:800;font-size:16px;cursor:pointer}
+  #credits{z-index:6}
+  .credits{text-align:center}
+  .credits img{width:96px;height:96px;border-radius:22px;border:2px solid var(--ink);display:block;margin:4px auto 10px}
+  .credits h2{justify-content:center}
+  .credits p{margin:6px 0;color:var(--muted);font-size:14px}
+  .cr-by b{color:var(--gold);font-size:18px}
+  .cr-ver{font-size:12px}
+  #creditsClose{width:100%;margin-top:12px;background:var(--gold);color:#1c2433;border:0;border-radius:12px;padding:12px;font-weight:800;font-size:15px;cursor:pointer}
+
+  /* short landscape screens (phones turned sideways) */
+  @media (orientation:landscape) and (max-height:520px){
+    :root{--joy:104px;--knob:44px;--mini:76px}
+    #hud{grid-column:1}
+    .stat{height:32px;font-size:13px;padding:0 9px}
+    #hint{justify-self:start;max-width:min(430px,100%);padding:6px 10px;font-size:12.5px}
+    #hintIc{width:26px;height:26px}
+    #side{grid-row:1 / 5;gap:6px}
+    .btn{width:50px;height:50px;border-radius:14px}
+    .btn .ic{width:20px;height:20px}
+    .btn small{font-size:9px}
+    #bar{position:fixed;grid-row:auto;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 10px);width:min(210px,calc(100% - 330px));padding:7px 11px}
+    #station{bottom:calc(env(safe-area-inset-bottom,0px) + 68px)}
+    #mini{bottom:calc(env(safe-area-inset-bottom,0px) + 10px)}
+    #joybase{bottom:calc(env(safe-area-inset-bottom,0px) + 14px)}
+    .sheet{padding:14px 16px}
+  }
+  @media (orientation:landscape) and (max-height:330px){
+    .btn{width:44px;height:44px}
+    .btn small{display:none}
+  }
+</style>
+</head>
+<body>
+<div id="top">
+  <header id="hud">
+    <div class="stat coin" id="coinPill"><span data-icon="coin"></span><b id="coins">0</b></div>
+    <div class="stat bag" id="bagPill"><span data-icon="bag"></span><b id="bag">0/10</b></div>
+    <div class="stat graut"><span data-icon="graut"></span><b id="graut">0</b></div>
+    <div class="stat sand"><span data-icon="sand"></span><b id="sand">0</b></div>
+    <div class="stat brick"><span data-icon="brick"></span><b id="brick">0</b></div>
+    <div class="stat mortar"><span data-icon="mortar"></span><b id="mortar">0</b></div>
+  </header>
+
+  <div id="hint" class="card"><span id="hintIc"></span><span id="hintTxt"></span></div>
+
+  <div id="bar" class="card">
+    <div id="barTop"><span data-icon="home"></span><span id="houseTxt">House 1</span></div>
+    <div class="track"><div class="fill" id="houseFill"></div></div>
+  </div>
+
+  <nav id="side">
+    <button class="btn" id="upBtn" aria-label="Upgrades"><span data-icon="star"></span><small>Upgrade</small></button>
+    <button class="btn" id="homeBtn" aria-label="Go home"><span data-icon="home"></span><small>Home</small></button>
+    <button class="btn" id="helpBtn" aria-label="How to play"><span data-icon="help"></span><small>Help</small></button>
+    <button class="btn" id="settingsBtn" aria-label="Settings"><span data-icon="gear"></span><small>Settings</small></button>
+  </nav>
+</div>
+
+<div id="station" class="card"></div>
+
+
+<div id="joyzone"><div id="joybase"><div id="knob"></div></div></div>
+<canvas id="mini" width="208" height="208"></canvas>
+
+<div id="tut" class="overlay">
+  <div class="sheet">
+    <h2><span data-icon="hammer"></span>How to build</h2>
+    <ol>
+      <li><span><span data-icon="tree"></span> Walk into the jungle. You <b>auto-chop</b> graut sacks and sand piles.</span></li>
+      <li><span>Step into the <b class="orange">orange ring</b>. Graut and sand drop into the mixer by themselves and it makes mortar. Stay to pick it up.</span></li>
+      <li><span>Chop <b>bricks</b> in the jungle. <u>Bricks do not go in the mixer.</u></span></li>
+      <li><span>Stand in the <b>white ring</b>. Each block uses 1 mortar and 2 bricks and builds automatically.</span></li>
+      <li><span><b>Drag</b> on the screen to turn the camera. <b>Pinch</b> with two fingers to zoom. Rotate your phone any way you like.</span></li>
+      <li><span>Lost? Follow the <b>colored arrow</b> over your head, check the minimap, or tap <b>Home</b>.</span></li>
+    </ol>
+    <button id="tutOk">Let's build!</button>
+  </div>
+</div>
+
+<div id="modal" class="overlay">
+  <div class="sheet">
+    <h2><span data-icon="star"></span>Upgrades</h2>
+    <div id="upList"></div>
+    <button id="close">Close</button>
+  </div>
+</div>
+
+<div id="setg" class="overlay">
+  <div class="sheet">
+    <h2><span data-icon="gear"></span>Settings</h2>
+    <div class="grp-title">Sound</div>
+    <div class="srow"><span class="sl" data-icon="sound"></span><span class="sg"><b>Effects volume</b>Turn it up or down</span><span class="sv" id="volVal">150%</span></div>
+    <input type="range" id="volSlider" class="slider" min="0" max="200" step="10" value="150" aria-label="Effects volume" />
+    <div class="srow"><span class="sl" data-icon="sound"></span><span class="sg"><b>Sound effects</b></span><button class="pick" id="sfxToggle"></button></div>
+    <div class="srow"><span class="sl" data-icon="music"></span><span class="sg"><b>Music</b></span><button class="pick" id="musicToggle"></button></div>
+    <div class="grp-title">Gameplay</div>
+    <div class="srow"><span class="sl" data-icon="arrow"></span><span class="sg"><b>Guide arrow</b>Points at your next task</span><button class="pick" id="arrowToggle"></button></div>
+    <div class="grp-title">About</div>
+    <div class="srow"><span class="sl" data-icon="star"></span><span class="sg"><b>Credits</b>Who made this game</span><button class="pick" id="creditsBtn">Open</button></div>
+    <div class="grp-title">Stats</div>
+    <div id="statList"></div>
+    <div class="grp-title">Achievements <span id="achCount"></span></div>
+    <div id="achList"></div>
+    <button id="resetBtn" class="danger">Reset progress</button>
+    <button id="setClose">Done</button>
+  </div>
+</div>
+
+<div id="credits" class="overlay">
+  <div class="sheet credits">
+    <img src="icon-512.png" alt="Graut Simulator logo" />
+    <h2>Graut Simulator</h2>
+    <p class="cr-by">Made by <b>Rualic Games</b></p>
+    <p class="cr-ver">Version 8.0.0</p>
+    <p>Thanks for playing!</p>
+    <button id="creditsClose">Close</button>
+  </div>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

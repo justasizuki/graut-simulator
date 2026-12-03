@@ -1,11 +1,12 @@
 {
-  "name": "graut-simulator",
-  "version": "8.0.0",
+  "name": "titan-wall",
+  "version": "9.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite --host",
-    "build": "vite build"
+    "build": "vite build",
+    "test": "node tests/logic.test.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^6.2.0",

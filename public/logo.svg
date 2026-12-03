@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5a4a9e"/><stop offset="0.55" stop-color="#e58a6a"/><stop offset="1" stop-color="#f6c077"/></linearGradient>
+    <style>.t{font-family:Poppins,'DejaVu Sans',Arial,sans-serif;font-weight:900;text-anchor:middle}</style>
+  </defs>
+  <rect width="512" height="512" fill="url(#sky)"/>
+  <circle cx="400" cy="190" r="52" fill="#ffe7a8" opacity=".9"/>
+  <!-- titan behind the wall: big low-poly head, eyes, shoulders -->
+  <g stroke="#1b1424" stroke-width="8" stroke-linejoin="round">
+    <path d="M70 330 L110 250 L210 215 L300 215 L400 250 L442 330 Z" fill="#6f7a8c"/>
+    <path d="M150 250 L172 150 L256 118 L340 150 L362 250 L300 290 L212 290 Z" fill="#8a96a8"/>
+    <path d="M172 150 L190 112 L215 140 M340 150 L322 112 L297 140" fill="#d9d2c5"/>
+    <path d="M190 205 L238 215 L232 238 L190 232 Z" fill="#ffb02e"/>
+    <path d="M322 205 L274 215 L280 238 L322 232 Z" fill="#ffb02e"/>
+    <path d="M222 268 L290 268" fill="none"/>
+  </g>
+  <!-- wall -->
+  <g stroke="#1b1424" stroke-width="8" stroke-linejoin="round">
+    <rect x="-8" y="318" width="528" height="210" fill="#b86f45"/>
+    <path d="M-8 318 h60 v-30 h60 v30 h60 v-30 h60 v30 h60 v-30 h60 v30 h60 v-30 h60 v30 h50 v40 h-528 z" fill="#c98558"/>
+  </g>
+  <g stroke="#1b1424" stroke-width="6" fill="none" stroke-linecap="round">
+    <path d="M-8 380 H520 M-8 440 H520 M-8 500 H520"/>
+    <path d="M70 358 V380 M190 358 V380 M310 358 V380 M430 358 V380 M30 380 V440 M130 380 V440 M250 380 V440 M370 380 V440 M470 380 V440 M80 440 V500 M200 440 V500 M320 440 V500 M440 440 V500"/>
+  </g>
+  <!-- builder on the wall -->
+  <g stroke="#1b1424" stroke-width="7" stroke-linejoin="round" stroke-linecap="round">
+    <rect x="395" y="352" width="46" height="46" rx="14" fill="#8d3df0" transform="translate(0,-30)"/>
+    <circle cx="418" cy="294" r="26" fill="#a24dff"/>
+    <ellipse cx="410" cy="286" rx="8" ry="5" fill="#d8b4ff" stroke="none"/>
+    <path d="M440 330 L470 300" stroke="#8a5a2c" stroke-width="9" fill="none"/>
+    <path d="M458 284 q22 -4 26 18 q-20 8 -34 -4 z" fill="#cfd5dc"/>
+  </g>
+  <!-- title -->
+  <g class="t" stroke="#1b1424" stroke-linejoin="round">
+    <text x="256" y="82" font-size="82" fill="#ffc53d" stroke-width="14" paint-order="stroke" class="t">TITAN</text>
+    <text x="256" y="162" font-size="82" fill="#ffc53d" stroke-width="14" paint-order="stroke" class="t" transform="translate(0,-0)">WALL</text>
+  </g>
+  <rect x="96" y="446" width="320" height="46" rx="14" fill="#1c2a52" stroke="#1b1424" stroke-width="7"/>
+  <text x="256" y="478" font-size="26" fill="#fff" class="t" letter-spacing="2">BUILD &amp; SURVIVE</text>
+  <path d="M60 188 l7 16 l16 7 l-16 7 l-7 16 l-7 -16 l-16 -7 l16 -7z" fill="#fff" opacity=".9"/>
+</svg>

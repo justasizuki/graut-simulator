@@ -23,9 +23,10 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Install and build web game
+      - name: Install, test and build web game
         run: |
           npm install
+          npm test
           npm run build
 
       - name: Create Android project
@@ -33,6 +34,8 @@ jobs:
           npx cap add android
           sed -i '0,/<activity/s//<activity android:screenOrientation="fullSensor"/' android/app/src/main/AndroidManifest.xml
           npx cap sync android
+          # launcher label: the full game name (written with sed so the ampersand is escaped correctly)
+          sed -i 's|<string name="app_name">[^<]*</string>|<string name="app_name">Titan Wall: Build \&amp; Survive</string>|; s|<string name="title_activity_main">[^<]*</string>|<string name="title_activity_main">Titan Wall: Build \&amp; Survive</string>|' android/app/src/main/res/values/strings.xml
 
       - name: Install ImageMagick
         run: sudo apt-get update && sudo apt-get install -y imagemagick
@@ -56,16 +59,16 @@ jobs:
           ./gradlew assembleDebug
 
       - name: Rename APK
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk GrautSimulator.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk TitanWall.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: GrautSimulator-apk
-          path: GrautSimulator.apk
+          name: TitanWall-apk
+          path: TitanWall.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Graut Simulator v8 build ${{ github.run_number }}
-          files: GrautSimulator.apk
+          name: "Titan Wall: Build & Survive v9 build ${{ github.run_number }}"
+          files: TitanWall.apk
